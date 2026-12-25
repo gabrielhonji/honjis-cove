@@ -1,0 +1,123 @@
+name: Bug report
+description: Something is broken or not working as expected
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Console output (desktop) or
+        logcat (Android) is the single most useful thing you can attach — please
+        don't skip that field.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, and what went wrong?
+      placeholder: The app opens, shows the loading screen, then nothing happens.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Launch Cove
+        2. Search for a title
+        3. Click play
+        4. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: false
+
+  - type: input
+    id: version
+    attributes:
+      label: Cove version
+      description: Settings → Advanced → About, or the version of the installer/release you downloaded.
+      placeholder: e.g. 1.1.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Desktop — Windows
+        - Desktop — Linux
+        - Desktop — macOS (Apple Silicon)
+        - Android (phone / tablet)
+        - Android TV
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install-method
+    attributes:
+      label: How did you install Cove?
+      options:
+        - Windows installer (.exe)
+        - Windows portable ZIP
+        - Flatpak
+        - Arch package (PKGBUILD/AUR)
+        - Linux tarball (.tar.gz)
+        - macOS disk image (.dmg)
+        - Android APK (GitHub release / in-app updater)
+        - Built from source
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: e.g. Windows 11 24H2, Arch Linux, macOS 15, Android 14, Google TV 12
+    validations:
+      required: true
+
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware
+      description: On desktop, mainly the GPU — rendering issues are often driver-specific (mention if it's a laptop with hybrid graphics). On Android/Android TV, the exact device model — playback issues are usually specific to the SoC/GPU.
+      placeholder: e.g. RX 7700XT + Ryzen 5 3600, MacBook Air M2, Pixel 8, Chromecast with Google TV 4K
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (console output / logcat)
+      description: |
+        **Desktop:** Cove writes everything (app, backend, mpv) to `cove.log`, next to its database:
+
+        - **Windows:** press `Win+R`, paste `%APPDATA%\cove\logs`, press Enter
+        - **Linux:** `~/.config/cove/logs/`
+        - **Flatpak:** `~/.var/app/io.github.coveninja.Cove/config/cove/logs/`
+        - **macOS:** `~/Library/Application Support/cove/logs/`
+
+        `cove.log` is the run you are in now; `cove.log.1` is the run before it, and so on. If you restarted Cove after hitting the problem, the one you want is `cove.log.1`.
+
+        **Android / Android TV:** logs go to the system log. If you have `adb` set up, reproduce the problem, then run `adb logcat -d > cove-log.txt` and attach the file. If you can't use adb, skip this field and describe the problem as precisely as you can.
+
+        Paste the contents below (it will be formatted automatically), or drag the file into the issue.
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots, screen recordings, addon/scraper setup, anything that seems relevant.
+    validations:
+      required: false

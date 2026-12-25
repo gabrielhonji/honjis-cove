@@ -1,0 +1,865 @@
+package com.coveninja.cove.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeContentPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import com.coveninja.cove.shared.data.AppGraph
+import com.coveninja.cove.shared.data.ExploreState
+import com.coveninja.cove.shared.data.HomeState
+import com.coveninja.cove.shared.data.SearchState
+import com.coveninja.cove.ui.components.media.MyListCategory
+import com.coveninja.cove.ui.components.common.AppUpdateOverlay
+import com.coveninja.cove.ui.components.common.FixtureDataBadge
+import com.coveninja.cove.ui.components.media.card.MediaCard
+import com.coveninja.cove.ui.components.media.details.MediaDetailsSharedOverlay
+import com.coveninja.cove.ui.components.media.details.MediaSharedKey
+import com.coveninja.cove.ui.components.media.details.MediaSharedPart
+import com.coveninja.cove.ui.components.media.drag.MediaDragPayload
+import com.coveninja.cove.ui.components.media.drag.MediaDragPreview
+import com.coveninja.cove.ui.components.navigation.NavBar
+import com.coveninja.cove.ui.components.navigation.NavBarClearance
+import com.coveninja.cove.ui.components.navigation.NavBarPlacement
+import com.coveninja.cove.ui.components.navigation.NavDestination
+import com.coveninja.cove.ui.components.navigation.resolveNavBarPlacement
+import com.coveninja.cove.ui.components.person.PersonDetailsSharedOverlay
+import com.coveninja.cove.ui.components.player.InlineVideoPlayer
+import com.coveninja.cove.ui.components.player.PlayerLayer
+import com.coveninja.cove.ui.model.Media
+import com.coveninja.cove.ui.model.Person
+import com.coveninja.cove.ui.model.toMedia
+import com.coveninja.cove.ui.model.toUiMedia
+import com.coveninja.cove.ui.onboarding.OnboardingFlow
+import com.coveninja.cove.ui.onboarding.OnboardingGate
+import com.coveninja.cove.ui.pages.explore.ExplorePage
+import com.coveninja.cove.ui.pages.explore.rememberExploreController
+import com.coveninja.cove.ui.pages.explore.rememberExplorePageState
+import com.coveninja.cove.ui.pages.home.HomePage
+import com.coveninja.cove.ui.pages.home.rememberHomeController
+import com.coveninja.cove.ui.pages.home.rememberHomePageState
+import com.coveninja.cove.ui.pages.mylist.MyListPage
+import com.coveninja.cove.ui.pages.common.LocalPageBottomClearance
+import com.coveninja.cove.ui.pages.common.LocalPageHorizontalPadding
+import com.coveninja.cove.ui.pages.common.LocalPageViewport
+import com.coveninja.cove.ui.pages.common.PageViewport
+import com.coveninja.cove.ui.pages.profile.ProfilePage
+import com.coveninja.cove.ui.pages.search.SearchPage
+import com.coveninja.cove.ui.state.FullscreenController
+import com.coveninja.cove.ui.state.LocalAppGraph
+import com.coveninja.cove.ui.state.LocalFullscreenController
+import com.coveninja.cove.ui.state.LocalMotionPolicy
+import com.coveninja.cove.ui.state.LocalVideoPlayerHost
+import com.coveninja.cove.ui.state.MotionPolicy
+import com.coveninja.cove.ui.state.PlaybackPresentation
+import com.coveninja.cove.ui.state.VideoPlayerHost
+import com.coveninja.cove.ui.state.rememberDragSession
+import com.coveninja.cove.ui.state.rememberLibraryIndex
+import com.coveninja.cove.ui.state.rememberLocalizedLibraryMedia
+import com.coveninja.cove.ui.state.mediaWatchAction
+import com.coveninja.cove.ui.state.rememberMediaActions
+import com.coveninja.cove.ui.state.rememberMediaCatalog
+import com.coveninja.cove.ui.state.rememberMediaDetailsState
+import com.coveninja.cove.ui.state.rememberPersonDetailsState
+import com.coveninja.cove.ui.state.rememberPlaybackSession
+import com.coveninja.cove.ui.state.PluginPlaybackEffect
+import com.coveninja.cove.ui.state.rememberSearchSession
+import com.coveninja.cove.ui.state.rememberWatchProgressIndex
+import com.coveninja.cove.ui.state.toUiCategory
+import com.coveninja.cove.ui.platform.PlatformBackHandler
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun SharedTransitionScope.SharedMediaCard(
+    media: Media,
+    selectedMedia: Media?,
+    listCategory: MyListCategory?,
+    watchFraction: Float?,
+    hasNewEpisodes: Boolean,
+    onOpen: () -> Unit,
+    onSetListCategory: (MyListCategory) -> Unit,
+    onRemoveFromList: () -> Unit,
+    onToggleWatched: () -> Unit,
+    onDragStart: (MediaDragPayload, Offset) -> Unit,
+    onDrag: (Offset) -> Unit,
+    onDragEnd: () -> Unit,
+    onDragCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val reducedMotion = LocalMotionPolicy.current.reducedMotion
+    Box(modifier = modifier.aspectRatio(2f / 3f)) {
+        AnimatedVisibility(
+            visible = selectedMedia?.id != media.id,
+            modifier = Modifier.fillMaxSize(),
+            enter = EnterTransition.None,
+            exit = ExitTransition.None,
+        ) {
+            with(this@SharedMediaCard) {
+                MediaCard(
+                    media = media,
+                    modifier = (if (reducedMotion) {
+                        Modifier
+                    } else {
+                        Modifier.sharedBounds(
+                            sharedContentState = rememberSharedContentState(
+                                MediaSharedKey(media.id, MediaSharedPart.Container),
+                            ),
+                            animatedVisibilityScope = this@AnimatedVisibility,
+                            boundsTransform = { _, _ ->
+                                spring(
+                                    dampingRatio = 0.82f,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                )
+                            },
+                            resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                            renderInOverlayDuringTransition = false,
+                        )
+                    })
+                        .fillMaxSize(),
+                    posterModifier = if (reducedMotion) {
+                        Modifier
+                    } else {
+                        Modifier.sharedElement(
+                            sharedContentState = rememberSharedContentState(
+                                MediaSharedKey(media.id, MediaSharedPart.Poster),
+                            ),
+                            animatedVisibilityScope = this@AnimatedVisibility,
+                            boundsTransform = { _, _ ->
+                                spring(
+                                    dampingRatio = 0.82f,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                )
+                            },
+                            renderInOverlayDuringTransition = false,
+                        )
+                    },
+                    myListCategory = listCategory,
+                    isWatched = listCategory == MyListCategory.Finished,
+                    watchFraction = watchFraction,
+                    hasNewEpisodes = hasNewEpisodes,
+                    onClick = onOpen,
+                    onSetMyListCategory = onSetListCategory,
+                    onRemoveFromMyList = onRemoveFromList,
+                    onMarkAsWatched = onToggleWatched,
+                    onDragStart = onDragStart,
+                    onDrag = onDrag,
+                    onDragEnd = onDragEnd,
+                    onDragCancel = onDragCancel,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun CoveApp(
+    graph: AppGraph,
+    // Null on targets without playback support.
+    videoPlayerHost: VideoPlayerHost? = null,
+    fullscreenController: FullscreenController? = null,
+    // The host, not viewport width, decides navigation placement.
+    navBarPlacement: NavBarPlacement = NavBarPlacement.Top,
+    onDetailsOverlayVisibilityChanged: (Boolean) -> Unit = {},
+    onFullscreenPlaybackVisibilityChanged: (Boolean) -> Unit = {},
+    // Desktop exits only after its detached updater starts successfully.
+    onUpdateExitRequested: () -> Unit = {},
+    // Allows the explicit onboarding preview harness to bypass completion state.
+    forceOnboarding: Boolean = false,
+) {
+    val ratingLibrary by graph.library.entries.collectAsState()
+    val ratingProfiles by graph.profiles.profiles.collectAsState()
+    val ratingProfileId=(ratingProfiles as? com.coveninja.cove.shared.data.ProfilesState.Ready)?.activeProfileId
+    val personalRatings=remember(ratingLibrary,ratingProfileId) {
+        (ratingLibrary as? com.coveninja.cove.shared.data.LibraryState.Ready)?.entries.orEmpty()
+            .filter {ratingProfileId!=null && it.profileId==ratingProfileId || graph.fixtures && it.profileId==null}
+            .mapNotNull {e -> e.rating?.let {com.coveninja.cove.ui.model.uiMediaId(e.tmdbId,e.mediaType) to it}}.toMap()
+    }
+    val performance by graph.device.performance.collectAsState()
+    LaunchedEffect(graph.updates) { graph.updates.start() }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val resolvedPlacement = resolveNavBarPlacement(navBarPlacement, maxWidth)
+        // Share one viewport classification across all layout decisions.
+        val viewport = PageViewport(
+            width = maxWidth,
+            height = maxHeight,
+            hasBottomNavigation = resolvedPlacement == NavBarPlacement.Bottom,
+        )
+        CompositionLocalProvider(
+            LocalAppGraph provides graph,
+            com.coveninja.cove.ui.state.LocalPersonalRatings provides personalRatings,
+            LocalMotionPolicy provides MotionPolicy(
+                reducedMotion = performance.lowPerformanceMode,
+            ),
+            LocalVideoPlayerHost provides videoPlayerHost,
+            LocalFullscreenController provides fullscreenController,
+            LocalPageHorizontalPadding provides viewport.gutter,
+            LocalPageViewport provides viewport,
+            // Keep scrollable content clear of the floating navigation and system inset.
+            LocalPageBottomClearance provides if (
+                resolvedPlacement == NavBarPlacement.Bottom
+            ) {
+                viewport.bottomNavigationClearance +
+                    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            } else {
+                0.dp
+            },
+        ) {
+            OnboardingGate(
+                graph = graph,
+                forced = forceOnboarding,
+                flow = { preview, onFinished ->
+                    OnboardingFlow(preview = preview, onFinished = onFinished)
+                },
+            ) {
+                CoveAppContent(
+                    resolvedPlacement,
+                    onDetailsOverlayVisibilityChanged,
+                    onFullscreenPlaybackVisibilityChanged,
+                    onUpdateExitRequested,
+                )
+            }
+        }
+
+        if (graph.fixtures) {
+            FixtureDataBadge(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(10.dp)
+                    .zIndex(1000f),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun CoveAppContent(
+    navBarPlacement: NavBarPlacement,
+    onDetailsOverlayVisibilityChanged: (Boolean) -> Unit,
+    onFullscreenPlaybackVisibilityChanged: (Boolean) -> Unit,
+    onUpdateExitRequested: () -> Unit,
+) {
+    val graph = LocalAppGraph.current
+    val libraryState by graph.library.entries.collectAsState()
+    val progressRows by graph.library.watchProgress.collectAsState()
+    val homeState by graph.content.home.collectAsState()
+    val exploreState by graph.content.explore.collectAsState()
+    val searchState by graph.content.searchResults.collectAsState()
+    val presentationLocale by graph.content.presentationLocale.collectAsState()
+    val index = rememberLibraryIndex(libraryState)
+    val knownPresentationItems = remember(homeState, exploreState, searchState) {
+        buildList {
+            addAll((homeState as? HomeState.Ready)?.items.orEmpty())
+            (exploreState as? ExploreState.Ready)?.let { state ->
+                addAll(state.movies)
+                addAll(state.tv)
+            }
+            addAll((searchState as? SearchState.Ready)?.results.orEmpty())
+        }.distinctBy { item -> item.mediaType to item.id }
+    }
+    val localizedLibraryItems = rememberLocalizedLibraryMedia(
+        entries = index.entries,
+        content = graph.content,
+        localeKey = presentationLocale,
+        initialContentReady = homeState !is HomeState.Loading,
+        knownItems = knownPresentationItems,
+    )
+    val catalog = rememberMediaCatalog(
+        homeState,
+        exploreState,
+        searchState,
+        localizedLibraryItems,
+    )
+    val watchProgress = rememberWatchProgressIndex(progressRows)
+    val actions = rememberMediaActions(index)
+    val detailsState = rememberMediaDetailsState(catalog)
+    val personState = rememberPersonDetailsState()
+    val drag = rememberDragSession()
+    val playback = rememberPlaybackSession()
+    PluginPlaybackEffect(playback)
+    val search = rememberSearchSession()
+    // Keep page sessions above navigation so returning to a tab preserves data and scroll state.
+    val profilesState by graph.profiles.profiles.collectAsState()
+    val addonsState by graph.addons.state.collectAsState()
+    var selectedDestination by remember { mutableStateOf(NavDestination.Home) }
+    val activeProfileId = (profilesState as? com.coveninja.cove.shared.data.ProfilesState.Ready)?.activeProfileId
+    var myListInitialCategory by remember(activeProfileId) {mutableStateOf<MyListCategory?>(null)}
+    var deferredExploreLibrary by remember(activeProfileId, addonsState) { mutableStateOf(libraryState) }
+    androidx.compose.runtime.SideEffect {
+        if (selectedDestination != NavDestination.Explore) deferredExploreLibrary = libraryState
+    }
+    // Progress ticks are a separate flow and must not refetch recommendation rails.
+    val discoveryRevision = listOf(
+        (profilesState as? com.coveninja.cove.shared.data.ProfilesState.Ready)?.activeProfileId,
+        libraryState,
+        addonsState,
+    )
+    val homeController = rememberHomeController(graph.content, graph.discovery, graph.addons, listOf(discoveryRevision.first(), addonsState))
+    val homePageState = rememberHomePageState()
+    val exploreController = rememberExploreController(graph.discovery, graph.addons, listOf(activeProfileId, addonsState, deferredExploreLibrary))
+    val explorePageState = rememberExplorePageState()
+    val videoPlayerHost = LocalVideoPlayerHost.current
+    val uriHandler = LocalUriHandler.current
+    val reducedMotion = LocalMotionPolicy.current.reducedMotion
+    val updateState by graph.updates.state.collectAsState()
+    val playerStatus = videoPlayerHost?.status?.collectAsState()?.value
+
+    val currentOverlayVisibilityCallback = rememberUpdatedState(
+        onDetailsOverlayVisibilityChanged,
+    )
+    val detailsOverlayVisible = detailsState.selected != null || personState.selected != null
+    LaunchedEffect(detailsOverlayVisible) {
+        currentOverlayVisibilityCallback.value(detailsOverlayVisible)
+    }
+    DisposableEffect(Unit) {
+        onDispose { currentOverlayVisibilityCallback.value(false) }
+    }
+    val currentPlaybackVisibilityCallback = rememberUpdatedState(
+        onFullscreenPlaybackVisibilityChanged,
+    )
+    val fullscreenPlaybackVisible = playback.active &&
+        playback.presentation == PlaybackPresentation.Fullscreen
+    LaunchedEffect(fullscreenPlaybackVisible) {
+        currentPlaybackVisibilityCallback.value(fullscreenPlaybackVisible)
+    }
+    DisposableEffect(Unit) {
+        onDispose { currentPlaybackVisibilityCallback.value(false) }
+    }
+
+    var searchMode by remember { mutableStateOf(false) }
+
+    /**
+     * Opening a title, plus the one thing that has to happen alongside it on Search.
+     *
+     * A query that was typed rather than submitted is only known to be the one the viewer
+     * meant once they act on its results — see [SearchSession]. This is where that is
+     * observed, because every route into a details sheet passes through here.
+     */
+    val openMedia: (Media) -> Unit = { media ->
+        if (selectedDestination == NavDestination.Search) {
+            search.submitted?.let(search::rememberQuery)
+        }
+        detailsState.open(media)
+    }
+
+    /** Opening a person out of a search result says as much about the query as a title does. */
+    val openPerson: (Person) -> Unit = { person ->
+        if (selectedDestination == NavDestination.Search) {
+            search.submitted?.let(search::rememberQuery)
+        }
+        personState.open(person)
+    }
+
+    val underlyingNavAlpha by animateFloatAsState(
+        targetValue = if (detailsState.selected == null && personState.selected == null) 1f else 0f,
+        animationSpec = if (reducedMotion) snap() else tween(120),
+        label = "UnderlyingNavVisibility",
+    )
+
+    SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        ) {
+            val pageMediaCard: @Composable (Media, Modifier) -> Unit =
+                { media, cardModifier ->
+                    this@SharedTransitionLayout.SharedMediaCard(
+                        media = media,
+                        selectedMedia = detailsState.selected,
+                        listCategory = index.categoryOf(media.id),
+                        watchFraction = watchProgress.fractionFor(media.id),
+                        hasNewEpisodes = index.hasUnwatchedAired(media.id),
+                        onOpen = { openMedia(media) },
+                        onSetListCategory = { actions.setListCategory(media, it) },
+                        onRemoveFromList = { actions.removeFromList(media) },
+                        onToggleWatched = { actions.toggleWatched(media) },
+                        onDragStart = { payload, position ->
+                            drag.start(payload, media, position, fromDetails = false)
+                        },
+                        onDrag = { drag.move(it) },
+                        onDragEnd = { drag.finish(actions::setListCategory) },
+                        onDragCancel = { drag.cancel() },
+                        modifier = cardModifier,
+                    )
+                }
+
+            // Full-bleed heroes draw under the status bar and consume their own top inset.
+            val heroDestination = selectedDestination == NavDestination.Home ||
+                selectedDestination == NavDestination.Explore
+            val pageModifier = when {
+                heroDestination && navBarPlacement == NavBarPlacement.Top ->
+                    Modifier.fillMaxSize()
+
+                navBarPlacement == NavBarPlacement.Top ->
+                    Modifier
+                        .fillMaxSize()
+                        .safeContentPadding()
+                        .padding(top = NavBarClearance)
+
+                // Pages paint through the bottom gesture area; scroll content uses
+                // LocalPageBottomClearance to remain reachable above floating navigation.
+                heroDestination -> Modifier.fillMaxSize()
+
+                else ->
+                    Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(
+                                WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                            ),
+                        )
+            }
+
+            Box(modifier = pageModifier) {
+                when (selectedDestination) {
+                    NavDestination.Home -> HomePage(
+                        homeState = homeState,
+                        controller = homeController,
+                        pageState = homePageState,
+                        index = index,
+                        watchProgress = watchProgress,
+                        catalog = catalog,
+                        mediaCard = pageMediaCard,
+                        onOpenMedia = openMedia,
+                        onPlayMedia = { playback.open(it) },
+                        onPlayFromStart = { media, season, episode ->
+                            playback.open(media, season, episode, fromStart = true)
+                        },
+                        onChooseSource = { media, season, episode ->
+                            playback.open(media, season, episode, forcePicker = true)
+                        },
+                        onExplore = { selectedDestination = NavDestination.Explore },
+                        onExploreCatalog = { catalogDescriptor ->
+                            explorePageState.showCatalog(catalogDescriptor)
+                            selectedDestination = NavDestination.Explore
+                        },
+                        onOpenMyList = { myListInitialCategory=null;selectedDestination = NavDestination.MyList },
+                        onOpenWatchlist = {myListInitialCategory=MyListCategory.WatchLater;selectedDestination=NavDestination.MyList},
+                        navBarPlacement = navBarPlacement,
+                    )
+
+                    NavDestination.MyList -> MyListPage(
+                        initialCategory=myListInitialCategory,
+                        libraryState = libraryState,
+                        index = index,
+                        progress = watchProgress,
+                        catalog = catalog,
+                        mediaCard = pageMediaCard,
+                        onExplore = { selectedDestination = NavDestination.Explore },
+                        onOpenMedia = openMedia,
+                        onPlayMedia = { playback.open(it) },
+                        onPlayEpisode = { media, season, episode, title ->
+                            playback.open(
+                                media = media,
+                                season = season,
+                                episode = episode,
+                                episodeTitle = title,
+                            )
+                        },
+                    )
+
+                    NavDestination.Explore -> ExplorePage(
+                        exploreState = exploreState,
+                        controller = exploreController,
+                        pageState = explorePageState,
+                        index = index,
+                        mediaCard = pageMediaCard,
+                        onOpenMedia = openMedia,
+                        navBarPlacement = navBarPlacement,
+                    )
+
+                    NavDestination.Search -> SearchPage(
+                        searchState = searchState,
+                        exploreState = exploreState,
+                        index = index,
+                        session = search,
+                        mediaCard = pageMediaCard,
+                        onOpenMedia = openMedia,
+                        onPlayMedia = { playback.open(it) },
+                        onOpenPerson = openPerson,
+                    )
+
+                    NavDestination.Account -> ProfilePage(
+                        onNavigateBack = { selectedDestination = NavDestination.Home },
+                        onOpenMedia = openMedia,
+                    )
+                }
+            }
+
+            NavBar(
+                selectedDestination = selectedDestination,
+                searchMode = searchMode,
+                listCategoryMode = drag.draggedPayload != null,
+                hoveredListCategory = drag.hoveredCategory,
+                searchQuery = search.query,
+                // Overlay typing remains a draft until navigation to Search.
+                onSearchQueryChange = search::setDraft,
+                // Search already owns its own field, so focus that instead of opening another.
+                onOpenSearch = {
+                    if (selectedDestination == NavDestination.Search) {
+                        search.requestFocus()
+                    } else {
+                        searchMode = true
+                    }
+                },
+                onCloseSearch = {
+                    searchMode = false
+                    search.setDraft(search.submitted.orEmpty())
+                },
+                onSubmitSearch = { query ->
+                    searchMode = false
+                    selectedDestination = NavDestination.Search
+                    search.submit(query)
+                },
+                onDestinationSelected = { destination ->
+                    searchMode = false
+                    selectedDestination = destination
+                },
+                onListCategoryBoundsChanged = { category, bounds ->
+                    drag.categoryBounds[category] = bounds
+                },
+                placement = navBarPlacement,
+                modifier = Modifier
+                    .align(
+                        if (navBarPlacement == NavBarPlacement.Top) {
+                            Alignment.TopCenter
+                        } else {
+                            Alignment.BottomCenter
+                        },
+                    )
+                    // Track the IME only while the navigation bar owns the focused field.
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .then(if (searchMode) Modifier.imePadding() else Modifier)
+                    .padding(
+                        top = if (navBarPlacement == NavBarPlacement.Top) 16.dp else 0.dp,
+                        bottom = if (navBarPlacement == NavBarPlacement.Bottom) 16.dp else 0.dp,
+                    )
+                    .graphicsLayer { alpha = underlyingNavAlpha }
+                    .zIndex(100f),
+            )
+
+            val activePayload = drag.draggedPayload
+            val activePosition = drag.dragPositionInRoot
+            if (activePayload != null && activePosition != null) {
+                MediaDragPreview(
+                    media = activePayload,
+                    positionInRoot = activePosition,
+                    hoveredCategory = drag.hoveredCategory,
+                    modifier = Modifier.zIndex(400f),
+                )
+            }
+
+            val overlayEntry = detailsState.overlayMedia?.let { index.entryOf(it.id) }
+            // Embedded extras share the lifetime of their originating details sheet.
+            val inlineExtra = playback.active &&
+                playback.presentation == PlaybackPresentation.Inline &&
+                playback.request?.extra != null &&
+                playback.request?.media?.id == detailsState.overlayMedia?.id
+            val closeInlineExtra = {
+                if (playback.presentation == PlaybackPresentation.Inline) playback.close()
+            }
+            MediaDetailsSharedOverlay(
+                media = detailsState.overlayMedia,
+                // Fullscreen playback and person sheets hide, but do not discard, title state.
+                visible = detailsState.selected != null &&
+                    personState.selected == null &&
+                    !(playback.active && playback.presentation == PlaybackPresentation.Fullscreen),
+                onDismiss = {
+                    closeInlineExtra()
+                    detailsState.dismiss()
+                },
+                currentListCategory = overlayEntry?.status?.toUiCategory(),
+                currentRating = overlayEntry?.rating,
+                watchLabel = detailsState.overlayMedia?.let { media ->
+                    mediaWatchAction(media, overlayEntry, progressRows).label
+                } ?: "Watch",
+                // Preserve the details sheet under fullscreen playback for a cheap return path.
+                onWatch = { media -> playback.open(media) },
+                onChooseSource = { media -> playback.open(media, forcePicker = true) },
+                onListCategorySelected = actions::setListCategory,
+                onRatingSelected = actions::setRating,
+                onMediaSelected = {
+                    closeInlineExtra()
+                    detailsState.open(it)
+                },
+                onPersonSelected = { person ->
+                    closeInlineExtra()
+                    personState.open(person)
+                },
+                videoPlayer = if (inlineExtra) {
+                    { modifier -> InlineVideoPlayer(session = playback, modifier = modifier) }
+                } else {
+                    null
+                },
+                // Extras are page URLs: play through yt-dlp when available, otherwise use a browser.
+                onVideoSelected = { media, video ->
+                    val url = video.url
+                    if (videoPlayerHost?.playsWebVideos == true || url == null) {
+                        playback.openExtra(media, video)
+                    } else {
+                        // openUri may fail on systems without a browser handler.
+                        runCatching { uriHandler.openUri(url) }.onFailure { error ->
+                            playback.failExtra(
+                                media = media,
+                                video = video,
+                                message = "Could not open this video in a browser: " +
+                                    (error.message ?: "nothing here handles web links."),
+                            )
+                        }
+                    }
+                },
+                onEpisodeSelected = { media, season, episode ->
+                    playback.open(
+                        media = media,
+                        season = season.number,
+                        episode = episode.number,
+                        episodeTitle = episode.title,
+                    )
+                },
+                onEpisodeChooseSource = { media, season, episode ->
+                    playback.open(
+                        media = media,
+                        season = season.number,
+                        episode = episode.number,
+                        episodeTitle = episode.title,
+                        forcePicker = true,
+                    )
+                },
+                onLoadEpisodes = { season ->
+                    val active = detailsState.detailed ?: detailsState.selected
+                    if (active == null) emptyList()
+                    else actions.episodesFor(active, season)
+                },
+                onEpisodeWatchedChange = { media, season, episode, watched ->
+                    actions.setEpisodeWatched(media, season, episode, watched)
+                },
+                onMediaDragStart = { payload, position ->
+                    // Prefer the recommendation payload, then visible catalogs, then the library.
+                    val source = detailsState.detailed
+                        ?.moreLikeThis
+                        .orEmpty()
+                        .firstOrNull { it.id == payload.mediaId }
+                        ?.toMedia()
+                        ?: catalog.domainByUiId[payload.mediaId]?.toUiMedia()
+                        ?: index.entryOf(payload.mediaId)?.toUiMedia()
+                    drag.start(payload, source, position, fromDetails = true)
+                },
+                onMediaDrag = { drag.move(it) },
+                onMediaDragEnd = { drag.finish(actions::setListCategory) },
+                onMediaDragCancel = { drag.cancel() },
+                modifier = Modifier.zIndex(200f),
+            )
+
+            PersonDetailsSharedOverlay(
+                person = personState.overlayPerson,
+                visible = personState.selected != null &&
+                    !(playback.active && playback.presentation == PlaybackPresentation.Fullscreen),
+                onDismiss = { personState.dismiss() },
+                backTitle = detailsState.selected?.let { selected ->
+                    detailsState.detailed?.title
+                        ?: detailsState.detailed?.name
+                        ?: selected.title
+                        ?: selected.name
+                },
+                onMediaSelected = { media ->
+                    personState.dismiss()
+                    detailsState.open(media)
+                },
+                modifier = Modifier.zIndex(210f),
+            )
+
+            val overlayError = if (personState.selected != null) {
+                personState.error
+            } else {
+                detailsState.error
+            }
+            overlayError?.let { message ->
+                Text(
+                    text = message,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .zIndex(250f)
+                        .padding(18.dp),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+
+            AnimatedVisibility(
+                visible = drag.detailsDragActive,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(300f),
+                enter = fadeIn(tween(160)) + slideInVertically(
+                    animationSpec = spring(
+                        dampingRatio = 0.72f,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                    initialOffsetY = {
+                        if (navBarPlacement == NavBarPlacement.Top) -it / 2 else it / 2
+                    },
+                ),
+                exit = fadeOut(tween(110)) + slideOutVertically(
+                    animationSpec = tween(140),
+                    targetOffsetY = {
+                        if (navBarPlacement == NavBarPlacement.Top) -it / 3 else it / 3
+                    },
+                ),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(
+                            top = if (navBarPlacement == NavBarPlacement.Top) 16.dp else 0.dp,
+                            bottom = if (navBarPlacement == NavBarPlacement.Bottom) 16.dp else 0.dp,
+                        ),
+                    contentAlignment = if (navBarPlacement == NavBarPlacement.Top) {
+                        Alignment.TopCenter
+                    } else {
+                        Alignment.BottomCenter
+                    },
+                ) {
+                    NavBar(
+                        selectedDestination = selectedDestination,
+                        searchMode = false,
+                        listCategoryMode = true,
+                        hoveredListCategory = drag.hoveredCategory,
+                        searchQuery = search.query,
+                        onSearchQueryChange = {},
+                        onOpenSearch = {},
+                        onCloseSearch = {},
+                        onSubmitSearch = {},
+                        onDestinationSelected = {},
+                        onListCategoryBoundsChanged = { category, bounds ->
+                            if (drag.detailsDragActive) {
+                                drag.categoryBounds[category] = bounds
+                            }
+                        },
+                        placement = navBarPlacement,
+                    )
+                }
+            }
+
+            AppUpdateOverlay(
+                updates = graph.updates,
+                state = updateState,
+                playbackActive = playerStatus?.hasMedia == true,
+                onExitRequired = onUpdateExitRequested,
+                modifier = Modifier.zIndex(600f),
+            )
+
+            PlayerLayer(
+                session = playback,
+                modifier = Modifier.zIndex(500f),
+            )
+        }
+    }
+
+    val mobileBackAction = resolveMobileBackAction(
+        fullscreenPlayback = playback.active &&
+            playback.presentation == PlaybackPresentation.Fullscreen,
+        fullscreenExtra = playback.request?.extra != null,
+        personOverlay = personState.selected != null,
+        mediaOverlay = detailsState.selected != null,
+        searchMode = searchMode,
+        destination = selectedDestination,
+    )
+    PlatformBackHandler(
+        enabled = navBarPlacement == NavBarPlacement.Bottom &&
+            mobileBackAction != MobileBackAction.None,
+    ) {
+        when (mobileBackAction) {
+            MobileBackAction.CollapseExtra -> playback.collapseToInline()
+            MobileBackAction.ClosePlayback -> playback.close()
+            MobileBackAction.ClosePerson -> personState.dismiss()
+            MobileBackAction.CloseMedia -> {
+                if (playback.presentation == PlaybackPresentation.Inline) playback.close()
+                detailsState.dismiss()
+            }
+            MobileBackAction.CloseSearch -> {
+                searchMode = false
+                search.setDraft(search.submitted.orEmpty())
+            }
+            MobileBackAction.GoHome -> selectedDestination = NavDestination.Home
+            MobileBackAction.None -> Unit
+        }
+    }
+}
+
+internal enum class MobileBackAction {
+    CollapseExtra,
+    ClosePlayback,
+    ClosePerson,
+    CloseMedia,
+    CloseSearch,
+    GoHome,
+    None,
+}
+
+/** One ordered decision keeps Android Back consistent across every app-owned layer. */
+internal fun resolveMobileBackAction(
+    fullscreenPlayback: Boolean,
+    fullscreenExtra: Boolean,
+    personOverlay: Boolean,
+    mediaOverlay: Boolean,
+    searchMode: Boolean,
+    destination: NavDestination,
+): MobileBackAction = when {
+    fullscreenPlayback && fullscreenExtra -> MobileBackAction.CollapseExtra
+    fullscreenPlayback -> MobileBackAction.ClosePlayback
+    personOverlay -> MobileBackAction.ClosePerson
+    mediaOverlay -> MobileBackAction.CloseMedia
+    searchMode -> MobileBackAction.CloseSearch
+    destination != NavDestination.Home && destination != NavDestination.Account ->
+        MobileBackAction.GoHome
+    else -> MobileBackAction.None
+}

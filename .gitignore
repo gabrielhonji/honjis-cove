@@ -1,0 +1,38 @@
+/.env
+/cove
+/cove.exe
+/dados-portateis/
+/honji-data/
+/honji-home/
+/honji-tmp/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.env
+*.pem
+*.p12
+*.pfx
+/library.json
+/.flatpak-builder/
+/*.flatpak
+/coverage-*.out
+/CLAUDE.md
+
+# Gradle build output for the Compose Desktop app is ignored by app/.gitignore;
+# only the Kotlin incremental-compile cache is missed by it.
+/app/.kotlin/
+
+# Editor / AI-tooling scratch
+/.idea/
+/.agents/
+/.codex/
+
+# JVM crash artefacts. They land in whatever directory the app was launched
+# from, and three of them reached master once already.
+hs_err_pid*.log
+replay_pid*.log
+core.[0-9]*
+
+/.claude/

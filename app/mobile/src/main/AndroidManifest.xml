@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The updater asks ConnectivityManager whether the active network is metered before it
+         downloads an APK. That call is an IPC into ConnectivityService, which enforces this
+         permission by throwing rather than by degrading, so without it the update check fails
+         with the raw SecurityException text instead of ever reaching the download. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- One artifact serves phones, tablets and televisions. MainActivity picks the touch
+         shell or the D-pad shell from the device at startup rather than the build, so a TV
+         and a phone install the same APK and share one update channel and one package
+         identity. Neither feature may be required: demanding a touchscreen makes the app
+         invisible to a television, and demanding leanback makes it invisible to a phone. -->
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+    <uses-feature
+        android:name="android.software.leanback"
+        android:required="false" />
+
+    <application
+        android:name=".CoveMobileApplication"
+        android:allowBackup="false"
+        android:banner="@drawable/tv_banner"
+        android:enableOnBackInvokedCallback="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Cove"
+        android:usesCleartextTraffic="false">
+
+        <!-- Lets the insights recap reach the share sheet. A share hands another app a URI
+             rather than bytes, and without a provider behind it that URI is one nothing else
+             is allowed to open. The authority is derived from the running package in
+             ImageExport.android.kt, so a suffixed debug application id still matches. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/cove_file_paths" />
+        </provider>
+        <profileable android:shell="true" />
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:exported="true"
+            android:supportsPictureInPicture="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <!-- A television's launcher only lists activities in this category, and it
+                     lists them by android:banner rather than by icon. -->
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".PlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback"
+            android:stopWithTask="false" />
+        <service
+            android:name=".RemoteAccessService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice"
+            android:stopWithTask="false" />
+        <service
+            android:name="com.coveninja.cove.backend.nuvio.AndroidNuvioWorkerService"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":nuvio" />
+        <!-- Disabled and non-exported in every shipping build. benchmarkRelease enables this
+             narrow control surface so Macrobenchmark can define and observe a cold image run. -->
+        <receiver
+            android:name=".BenchmarkControlReceiver"
+            android:enabled="${benchmarkControlEnabled}"
+            android:exported="${benchmarkControlEnabled}">
+            <intent-filter>
+                <action android:name="com.coveninja.cove.benchmark.CLEAR_IMAGE_CACHE" />
+                <action android:name="com.coveninja.cove.benchmark.IMAGE_STATUS" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name="com.coveninja.cove.backend.updater.AndroidPackageInstallerReceiver"
+            android:exported="false" />
+        <receiver
+            android:name="com.coveninja.cove.backend.updater.AndroidPostUpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

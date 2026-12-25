@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.coveninja.Cove</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+  <name>Cove</name>
+  <summary>Stream movies and TV shows</summary>
+  <description>
+    <p>
+      Cove is a media streaming desktop app. Discover, track, and stream
+      movies and TV shows using TMDB metadata and Stremio-compatible addons.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.coveninja.Cove.desktop</launchable>
+  <url type="homepage">https://github.com/coveninja/cove</url>
+  <releases>
+    <release version="1.6.0" date="2026-10-09"/>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>
