@@ -677,6 +677,28 @@ fun SettingsCategoryContent(
 
             SettingsCategory.Content -> {
                 ImportReviewSettings()
+                val ratingThresholds = settings.recommendationRatingThresholds.let { values ->
+                    if (values.size == 4 && values.all { it in 0.5..5.0 } && values.zipWithNext().all { (a, b) -> a < b }) values
+                    else listOf(2.5, 3.0, 4.0, 4.5)
+                }
+                SettingsCard(title = "Your ratings and recommendations", iconName = "lucide:star") {
+                    val names = listOf("Negative", "Neutral", "Positive", "Very positive")
+                    names.forEachIndexed { index, name ->
+                        val options = (1..10).map { it / 2.0 }.filter { value ->
+                            (index == 0 || value > ratingThresholds[index - 1]) &&
+                                (index == 3 || value < ratingThresholds[index + 1])
+                        }
+                        SettingChoice(
+                            title = "$name from",
+                            description = if (index == 0) "Lower ratings are very negative. Unrated titles remain unrated." else null,
+                            options = options.map { it.toString() to "${it}★" },
+                            selected = ratingThresholds[index].toString(),
+                            onSelect = { selected -> editor.edit {
+                                copy(recommendationRatingThresholds = ratingThresholds.toMutableList().also { it[index] = selected.toDouble() })
+                            } },
+                        )
+                    }
+                }
                 SettingsCard {
                     SettingRows(
                         {

@@ -276,8 +276,13 @@ class DiscoveryService(
         val entries = database.coveQueries.selectLibraryEntries(profileId).executeAsList()
         val dismissals = database.coveQueries.selectDismissals(profileId).executeAsList()
         val removals = database.coveQueries.selectRemovals(profileId).executeAsList()
+        val thresholds = settings.current().recommendationRatingThresholds.let { values ->
+            if (values.size == 4 && values.all { it in 0.5..5.0 } && values.zipWithNext().all { (a, b) -> a < b }) values
+            else listOf(2.5, 3.0, 4.0, 4.5)
+        }
         val fingerprint = buildString {
             append(profileId).append('|')
+            append(thresholds)
             entries.forEach { append(it.id).append(it.updated_at).append(it.status).append(it.rating) }
             dismissals.forEach { append(it.tmdb_id).append(it.media_type).append(it.dismissed_at) }
             removals.forEach { append(it.tmdb_id).append(it.media_type).append(it.removed_at) }
@@ -294,16 +299,16 @@ class DiscoveryService(
                     async {
                         semaphore.withPermit {
                             val type = if (entry.media_type == "movie") MediaType.Movie else MediaType.Tv
-                            val weight = signalWeight(entry.status, entry.rating, entry.updated_at)
+                            val weight = signalWeight(entry.status, entry.rating, entry.updated_at, thresholds)
                             val details = if (weight == 0.0) null else safeDetails(entry.tmdb_id.toInt(),type)
                             TasteSignal(
                                 entry.tmdb_id.toInt(),
                                 type,
                                 entry.title,
                                 entry.poster_path,
-                                signalWeight(entry.status, entry.rating, entry.updated_at),
+                                weight,
                                 details,
-                                entry.status == "finished" && (entry.rating ?: -1.0) >= 3.5,
+                                (entry.rating ?: -1.0) >= thresholds[2],
                             )
                         }
                     }
@@ -456,8 +461,8 @@ class DiscoveryService(
             .mapNotNull { (id, score) -> id.toIntOrNull()?.let { it to score } }.toMap()
     }
 
-    private fun signalWeight(status: String, rating: Double?, updatedAt: String): Double {
-        val base = preferenceWeight(rating,status)
+    private fun signalWeight(status: String, rating: Double?, updatedAt: String, thresholds: List<Double>): Double {
+        val base = preferenceWeight(rating,status,thresholds)
         val ageDays = updatedAt.toInstantOrNull()?.let {
             max(0.0, (clock.now().epochSeconds - it.epochSeconds) / 86_400.0)
         } ?: 0.0

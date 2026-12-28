@@ -12,6 +12,16 @@ import kotlin.test.assertTrue
 
 class SegmentSkippingTest {
 
+    @Test
+    fun `open ended provider credits appear and can skip to the end`() {
+        val timestamps = MediaTimestamps(credits = listOf(TimestampSegment(startMs = 2_899_042)))
+        val segments = playbackSegments(timestamps, emptyList(), 3_100.0)
+        val credits = segmentAt(2_900.0, segments)!!
+        assertEquals(SegmentKind.Credits, credits.kind)
+        assertTrue(AppSettings(autoSkipCredits = true).skipsAutomatically(credits.kind))
+        assertEquals(3_099.0, skipTarget(credits, 2_903.0, 3_100.0, allowCreditsEnd = true))
+    }
+
     private val intro = LabelledSegment(SegmentKind.Intro, 60.0, 90.0)
 
     @Test

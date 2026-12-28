@@ -7,6 +7,16 @@ import kotlin.test.assertTrue
 class TimestampsTest {
 
     @Test
+    fun `open ended credits require a known duration`() {
+        val timestamps = MediaTimestamps(credits = listOf(TimestampSegment(startMs = 2_899_042, endMs = null)))
+        assertTrue(timestamps.labelled().isEmpty())
+        val segment = timestamps.labelled(3000.0).single()
+        assertEquals(SegmentKind.Credits, segment.kind)
+        assertEquals(2899.042, segment.startSeconds)
+        assertEquals(3000.0, segment.endSeconds)
+    }
+
+    @Test
     fun `segments without two usable ends are discarded`() {
         val timestamps = MediaTimestamps(
             intro = listOf(

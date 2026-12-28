@@ -13,6 +13,8 @@ import kotlinx.serialization.Serializable
 // added to storage it must be added here in the same change.
 @Serializable
 data class AppSettings(
+    /** Minimum stars for negative, neutral, positive and very positive, respectively. */
+    val recommendationRatingThresholds: List<Double> = listOf(2.5, 3.0, 4.0, 4.5),
     val openOnMute: Boolean = false,
     val defaultVolume: Double = 1.0,
     val autoPlay: Boolean = false,

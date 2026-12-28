@@ -35,6 +35,14 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 
 class DiscoveryServiceTest {
+    @Test fun `positive explicit ratings can seed similar titles before marking finished`() = runTest {
+        fixture { library, service, _, _ ->
+            library.add(10, MediaType.Movie, "Rated positively")
+            library.setRating(10, MediaType.Movie, 4.5)
+            assertEquals(10, service.favorites(10).single().tmdbId)
+        }
+    }
+
     @Test
     fun `finished highly rated titles shape ranking and insights`() = runTest {
         fixture { library, service, _, _ ->

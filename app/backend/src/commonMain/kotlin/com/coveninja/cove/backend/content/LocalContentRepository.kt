@@ -98,10 +98,28 @@ class LocalContentRepository(
             }
             val results = catalog.searchMulti(query)
             if (revision != searchRevision) return
+            val regular = (results.movies + results.tv).sortedByDescending(Media::popularity)
             _searchResults.value = SearchState.Ready(
-                results = (results.movies + results.tv).sortedByDescending(Media::popularity),
+                results = regular.sortedBy { if (normalizedSearchTitle(it.displayTitle) == normalizedSearchTitle(query)) 0 else 1 },
                 people = results.people,
             )
+            if (regular.none { isSingleTypo(query, it.displayTitle) }) {
+                val additional = coroutineScope {
+                    typoFallbackQueries(query).map { variant -> async {
+                        try { catalog.searchPrimary(variant) } catch (error: Exception) {
+                            if (error is CancellationException) throw error
+                            null
+                        }
+                    } }.map { it.await() }.filterNotNull()
+                }.flatMap { it.movies + it.tv }.filter { isSingleTypo(query, it.displayTitle) }
+                if (revision != searchRevision) return
+                if (additional.isNotEmpty()) {
+                    _searchResults.value = SearchState.Ready(
+                        results = (additional + regular).distinctBy { it.mediaType to it.id },
+                        people = results.people,
+                    )
+                }
+            }
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             if (revision != searchRevision || primaryPublished) return

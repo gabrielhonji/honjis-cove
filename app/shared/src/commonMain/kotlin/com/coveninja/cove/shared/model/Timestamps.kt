@@ -39,12 +39,12 @@ data class LabelledSegment(
     val endSeconds: Double,
 )
 
-/** Flattened and sorted, dropping anything without both ends or with no length. */
-fun MediaTimestamps.labelled(): List<LabelledSegment> = buildList {
+/** Open-ended credits end at the actual duration, when the player knows it. */
+fun MediaTimestamps.labelled(durationSeconds: Double = 0.0): List<LabelledSegment> = buildList {
     fun addAll(kind: SegmentKind, segments: List<TimestampSegment>) {
         segments.forEach { segment ->
             val start = segment.startSeconds
-            val end = segment.endSeconds
+            val end = segment.endSeconds ?: if (kind == SegmentKind.Credits || kind == SegmentKind.Preview) durationSeconds.takeIf { it.isFinite() && it > 0.0 } else null
             if (start != null && end != null && end > start) {
                 add(LabelledSegment(kind, start, end))
             }

@@ -21,7 +21,7 @@ internal fun playbackSegments(
 ): List<LabelledSegment> {
     val embedded = chapters.embeddedSegments(durationSeconds)
     val embeddedKinds = embedded.mapTo(mutableSetOf()) { it.kind }
-    return (timestamps.labelled().filterNot { it.kind in embeddedKinds } + embedded)
+    return (timestamps.labelled(durationSeconds).filterNot { it.kind in embeddedKinds } + embedded)
         .map { segment ->
             if (segment.kind != SegmentKind.Credits) segment else {
                 val narrativeStart = timestamps.postCredits.mapNotNull { it.startSeconds }

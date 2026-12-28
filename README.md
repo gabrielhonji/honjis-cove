@@ -2,9 +2,11 @@
 
 ## English
 
-HONJI's Cove is an independent personal adaptation of [Cove](https://github.com/coveninja/cove), an open-source media application. It is based on Cove v1.6.0, upstream commit `1db340a93cdad0e61822fd892f7d178132a54da1`. The prepared Windows candidate corresponds to HONJI's Cove code revision `c03e943`. Credit for the original application belongs to the Cove project and its contributors.
+HONJI's Cove is an independent personal adaptation of [Cove](https://github.com/coveninja/cove), an open-source media application. It is based on Cove v1.6.0, upstream commit `1db340a93cdad0e61822fd892f7d178132a54da1`. The prepared Windows candidate corresponds to HONJI's Cove code revision `5ea3a89`. Credit for the original application belongs to the Cove project and its contributors.
 
 This version adds or adapts Letterboxd import and review, half-star ratings, profile-aware recommendations, subtitle and audio menus, catalog controls, Windows fullscreen behavior, and player stability. It does not host media or include a video source. Availability and access depend on the provider you choose and your rights to its content.
+
+Under **Settings → Content**, rating boundaries can be adjusted per profile for recommendations. Search can recover some single-letter typos. Credits depend on the timestamps available from external providers; offline downloads are not yet supported.
 
 ### Windows: download and first opening
 
@@ -23,7 +25,7 @@ Export your Letterboxd data and open **Profile → Settings → Content → Lett
 
 ### Data, support and development
 
-The prepared portable package uses its own `dados-portateis` folder. Keep `honji-portable.mode` in the extracted folder, back up your data privately, and never share the data folder or your key. Sync is not configured in this build. The candidate has been tested on Windows 11; Windows 10 has not been validated. The complete graphical import flow and automatic subtitle selection still need manual validation.
+The prepared portable package uses its own `dados-portateis` folder. Keep `honji-portable.mode` in the extracted folder, back up your data privately, and never share the data folder or your key. Sync is not configured in this build. The previous candidate was tested on Windows 11; Windows 10 has not been validated. Automatic subtitle selection still needs manual validation.
 
 For development, use JDK 21 and the Gradle wrapper in `app`; see [README-UPSTREAM.md](README-UPSTREAM.md) for the original build documentation. Legacy packaging scripts assume a prepared local development environment and are not a general installer. The original GitHub workflows are retained as disabled examples in `docs/upstream-workflows`; review and adapt them before enabling CI or releases. This snapshot has no remote or public release configured.
 
@@ -35,9 +37,11 @@ HONJI's Cove builds on the work of the [Cove project](https://github.com/covenin
 
 ## Português (Brasil)
 
-HONJI's Cove é uma adaptação pessoal e independente do [Cove](https://github.com/coveninja/cove), um aplicativo de mídia de código aberto. Ela usa como base o Cove v1.6.0, commit upstream `1db340a93cdad0e61822fd892f7d178132a54da1`. O candidato Windows preparado corresponde à revisão `c03e943` do código HONJI's Cove. O crédito pelo aplicativo original pertence ao projeto Cove e seus colaboradores.
+HONJI's Cove é uma adaptação pessoal e independente do [Cove](https://github.com/coveninja/cove), um aplicativo de mídia de código aberto. Ela usa como base o Cove v1.6.0, commit upstream `1db340a93cdad0e61822fd892f7d178132a54da1`. O candidato Windows preparado corresponde à revisão `5ea3a89` do código HONJI's Cove. O crédito pelo aplicativo original pertence ao projeto Cove e seus colaboradores.
 
 Esta versão adiciona ou adapta importação e revisão do Letterboxd, avaliações com meias estrelas, recomendações por perfil, menus de legenda e áudio, controles de catálogo, comportamento de tela cheia no Windows e estabilidade do player. Ela não hospeda mídia nem inclui uma fonte de vídeo. A disponibilidade e o acesso dependem do fornecedor escolhido e dos seus direitos sobre o conteúdo.
+
+Em **Settings → Content**, os limites de avaliação usados nas recomendações podem ser ajustados por perfil. A busca recupera alguns erros de uma letra. Os créditos dependem das marcações disponíveis em serviços externos; downloads offline ainda não estão disponíveis.
 
 ### Windows: baixar e abrir pela primeira vez
 
@@ -56,7 +60,7 @@ Exporte seus dados do Letterboxd e abra **Profile → Settings → Content → L
 
 ### Dados, suporte e desenvolvimento
 
-O pacote portátil preparado usa sua própria pasta `dados-portateis`. Mantenha `honji-portable.mode` na pasta extraída, faça backups privados e não compartilhe a pasta de dados nem sua chave. A sincronização não está configurada nesta versão. O candidato foi testado no Windows 11; Windows 10 não foi homologado. O fluxo gráfico completo de importação e a seleção automática de legendas ainda precisam de validação manual.
+O pacote portátil preparado usa sua própria pasta `dados-portateis`. Mantenha `honji-portable.mode` na pasta extraída, faça backups privados e não compartilhe a pasta de dados nem sua chave. A sincronização não está configurada nesta versão. O candidato anterior foi testado no Windows 11; Windows 10 não foi homologado. A seleção automática de legendas ainda precisa de validação manual.
 
 Para desenvolvimento, use JDK 21 e o Gradle wrapper em `app`; consulte [README-UPSTREAM.md](README-UPSTREAM.md) para a documentação de build original. Os scripts antigos de empacotamento pressupõem um ambiente local preparado e não são um instalador geral. Os workflows originais do GitHub foram mantidos como exemplos desativados em `docs/upstream-workflows`; revise-os e adapte-os antes de habilitar CI ou releases. Este snapshot não configura remoto nem release pública.
 

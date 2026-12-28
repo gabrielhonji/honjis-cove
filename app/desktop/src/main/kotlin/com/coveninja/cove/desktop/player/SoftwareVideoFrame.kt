@@ -93,13 +93,14 @@ internal class SoftwareVideoSurface : AutoCloseable {
         if (destination.width <= 0 || destination.height <= 0) return
         synchronized(monitor) {
             val current = front ?: return
+            val (offset, size) = fitRenderedFrame(current.size, destination)
             with(scope) {
                 drawImage(
                     image = current.image,
                     srcOffset = IntOffset.Zero,
                     srcSize = current.size,
-                    dstOffset = IntOffset.Zero,
-                    dstSize = destination,
+                    dstOffset = offset,
+                    dstSize = size,
                 )
             }
         }
@@ -159,6 +160,16 @@ internal class SoftwareVideoSurface : AutoCloseable {
         val capacity: IntSize,
         var size: IntSize = IntSize.Zero,
     )
+}
+
+/** The old rendered frame can briefly outlive a resize; never distort it. */
+internal fun fitRenderedFrame(source: IntSize, destination: IntSize): Pair<IntOffset, IntSize> {
+    if (source.width <= 0 || source.height <= 0 || destination.width <= 0 || destination.height <= 0) {
+        return IntOffset.Zero to IntSize.Zero
+    }
+    val scale = minOf(destination.width.toDouble() / source.width, destination.height.toDouble() / source.height)
+    val size = IntSize((source.width * scale).toInt().coerceAtLeast(1), (source.height * scale).toInt().coerceAtLeast(1))
+    return IntOffset((destination.width - size.width) / 2, (destination.height - size.height) / 2) to size
 }
 
 /** Grow geometrically so a dragged window does not allocate at every pixel. */

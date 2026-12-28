@@ -29,6 +29,33 @@ import kotlinx.coroutines.test.runTest
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LocalContentRepositoryTest {
+    @Test fun `exact title precedes a more popular unrelated result`() = runTest {
+        val catalog = object : MediaCatalog by FakeCatalog(MutableStateFlow("en")) {
+            override suspend fun searchPrimary(query: String) = SearchResultsDto()
+            override suspend fun searchMulti(query: String) = SearchResultsDto(movies = listOf(
+                Media(id = 1, title = "Alien Sequel", popularity = 100.0, mediaType = MediaType.Movie),
+                Media(id = 2, title = "Alien", popularity = 1.0, mediaType = MediaType.Movie),
+            ))
+        }
+        val repository = LocalContentRepository(catalog, backgroundScope)
+        runCurrent()
+        repository.search("alien")
+        assertEquals(2, assertIs<com.coveninja.cove.shared.data.SearchState.Ready>(repository.searchResults.value).results.first().id)
+    }
+
+    @Test fun `misspelled title is recovered from a bounded fallback query`() = runTest {
+        val catalog = object : MediaCatalog by FakeCatalog(MutableStateFlow("en")) {
+            override suspend fun searchMulti(query: String) = SearchResultsDto()
+            override suspend fun searchPrimary(query: String) = if (query == "10 things i hate about") {
+                SearchResultsDto(movies = listOf(Media(id = 10, title = "10 Things I Hate About You", mediaType = MediaType.Movie)))
+            } else SearchResultsDto()
+        }
+        val repository = LocalContentRepository(catalog, backgroundScope)
+        runCurrent()
+        repository.search("10 things i hate about yoe")
+        assertEquals(10, assertIs<com.coveninja.cove.shared.data.SearchState.Ready>(repository.searchResults.value).results.single().id)
+    }
+
     @Test fun `primary search is visible before slow expansion and obsolete results cannot replace new query`() = runTest {
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
         val catalog = object : MediaCatalog by FakeCatalog(MutableStateFlow("en")) {

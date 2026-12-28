@@ -316,15 +316,19 @@ class MpvSoftwarePlayer internal constructor(
     private fun requestRender() {
         if (closing.get() || !renderQueued.compareAndSet(false, true)) return
         renderExecutor.execute {
+            var rendered = false
             try {
                 renderFrame()
+                rendered = true
             } catch (error: Throwable) {
                 _snapshot.value = _snapshot.value.copy(error = "Render failed: ${error.message}")
             } finally {
                 renderQueued.set(false)
                 val ctx = renderContext.get()
+                val renderedSize = renderSurface.contentSize
+                val resizedDuringRender = renderedSize.width != renderWidth.get() || renderedSize.height != renderHeight.get()
                 if (ctx != null && !closing.get() &&
-                    Mpv.library().mpv_render_context_update(ctx) and Mpv.RENDER_UPDATE_FRAME != 0L
+                    ((rendered && resizedDuringRender) || Mpv.library().mpv_render_context_update(ctx) and Mpv.RENDER_UPDATE_FRAME != 0L)
                 ) {
                     requestRender()
                 }

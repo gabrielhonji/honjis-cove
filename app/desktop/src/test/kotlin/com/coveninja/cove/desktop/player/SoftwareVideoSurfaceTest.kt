@@ -1,6 +1,7 @@
 package com.coveninja.cove.desktop.player
 
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -10,6 +11,13 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class SoftwareVideoSurfaceTest {
+
+    @Test
+    fun `resize in both directions preserves rendered frame proportions`() {
+        assertEquals(IntOffset(0, 140) to IntSize(1920, 800), fitRenderedFrame(IntSize(1200, 500), IntSize(1920, 1080)))
+        assertEquals(IntOffset(0, 0) to IntSize(800, 450), fitRenderedFrame(IntSize(1920, 1080), IntSize(800, 450)))
+        assertEquals(IntOffset(0, 75) to IntSize(800, 450), fitRenderedFrame(IntSize(1920, 1080), IntSize(800, 600)))
+    }
 
     @Test
     fun `mpv bgr0 pixels are visible to Skia without a conversion image`() {
