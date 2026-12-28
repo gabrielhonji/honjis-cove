@@ -27,7 +27,7 @@ The key stays on your computer. Do not send it to anyone or share the configurat
 
 Choose **English** or **Português (Brasil)** in the assistant and click **Get started**. Choose a profile name and continue. You can choose genres now or later. The sources screen accepts an address you chose; you can add it later. Finish with **Start watching**. To change language later, open **Interface → Language → Interface language** in profile settings.
 
-The assistant and import screens include Portuguese; other Cove menus may remain in English. The prepared defaults prefer Brazilian Portuguese subtitles and original audio when available. OpenSubtitles v3 and SubtitleVideo are added after setup; JustWatch and IntroSkip come with Cove. Audio and subtitle preferences can be changed in settings. Subtitles are not guaranteed for every title or version.
+The assistant and import screens include Portuguese; other Cove menus may remain in English. The prepared defaults prefer Brazilian Portuguese subtitles and original audio when available. Fresh profiles already contain OpenSubtitles v3, SubtitleVideo, JustWatch, and IntroSkip on first opening. Audio and subtitle preferences can be changed in settings. Subtitles are not guaranteed for every title or version.
 
 ### 4. Add a source and watch
 
@@ -88,7 +88,7 @@ Escolha **English** ou **Português (Brasil)** no assistente e clique em **Get s
 
 O assistente e a importação oferecem português; outros menus do Cove ainda podem aparecer em inglês.
 
-O padrão preparado é legenda em português do Brasil e áudio original, quando existirem. OpenSubtitles v3 e SubtitleVideo são incluídos ao concluir o assistente; JustWatch e IntroSkip já vêm com o Cove. As preferências de áudio e legenda podem ser alteradas nas configurações. Uma legenda não é garantida para todo título ou versão.
+O padrão preparado é legenda em português do Brasil e áudio original, quando existirem. Em um perfil novo, OpenSubtitles v3 e SubtitleVideo já estão instalados na primeira abertura, junto de JustWatch e IntroSkip. As preferências de áudio e legenda podem ser alteradas nas configurações. Uma legenda não é garantida para todo título ou versão.
 
 ### 4. Adicionar uma fonte e assistir
 

@@ -65,15 +65,48 @@ class LocalAddonRepositoryTest {
             repository.removeAddon(installed.id)
             assertTrue(assertIs<AddonsState.Ready>(repository.state.value)
                 .addons.none { it.source == "stremio" })
-            repository.installDefaultSubtitles()
-            repository.installDefaultSubtitles()
-            val defaults = assertIs<AddonsState.Ready>(repository.state.value).addons.filter { it.source == "stremio" }
-            assertEquals(setOf("org.stremio.opensubtitlesv3", "com.subtitlevideo.subtitles.pt-br"), defaults.map { it.id }.toSet())
-            assertEquals(2, defaults.size)
-            repository.setAddonEnabled("org.stremio.opensubtitlesv3", false)
-            repository.installDefaultSubtitles()
-            assertFalse(assertIs<AddonsState.Ready>(repository.state.value).addons.single { it.id == "org.stremio.opensubtitlesv3" }.enabled)
             scope.cancel()
+        }
+        http.close()
+    }
+
+    @Test
+    fun `fresh honji profile starts with four addons and respects removal across reloads`() = runTest {
+        val http = providerHttpClient()
+        val directory = Files.createTempDirectory("honji-default-addons")
+        DesktopDatabase.inMemory().use { store ->
+            LegacyMigration(store.database, directory) { "primary" }.importIfNeeded()
+            val session = ActiveProfileSession(store.database)
+            val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+            val manager = AddonManager(store.database, session, http, { "now" }, seedHonjiDefaults = true)
+            val repository = LocalAddonRepository(addons = manager, activeProfileIds = session.profileId, scope = scope)
+            advanceUntilIdle()
+            val initial = assertIs<AddonsState.Ready>(repository.state.value).addons
+            assertEquals(setOf("cove.justwatch", "cove.introdb", "org.stremio.opensubtitlesv3", "com.subtitlevideo.subtitles.pt-br"), initial.map { it.id }.toSet())
+            assertEquals(4, initial.size)
+            repository.removeAddon("org.stremio.opensubtitlesv3")
+            repository.setAddonEnabled("com.subtitlevideo.subtitles.pt-br", false)
+            repository.reload()
+            val after = assertIs<AddonsState.Ready>(repository.state.value).addons
+            assertTrue(after.none { it.id == "org.stremio.opensubtitlesv3" })
+            assertFalse(after.single { it.id == "com.subtitlevideo.subtitles.pt-br" }.enabled)
+            val reopened = AddonManager(store.database, session, http, { "later" }, seedHonjiDefaults = true).entries()
+            assertTrue(reopened.none { it.id == "org.stremio.opensubtitlesv3" })
+            scope.cancel()
+        }
+        http.close()
+    }
+
+    @Test
+    fun `existing configured profile receives no new default addons`() = runTest {
+        val http = providerHttpClient()
+        val directory = Files.createTempDirectory("honji-existing-addons")
+        DesktopDatabase.inMemory().use { store ->
+            LegacyMigration(store.database, directory) { "primary" }.importIfNeeded()
+            store.database.coveQueries.upsertSettings("primary", CoveJson.encodeToString(AppSettings(onboardingDone = true)), "now")
+            val session = ActiveProfileSession(store.database)
+            val manager = AddonManager(store.database, session, http, { "now" }, seedHonjiDefaults = true)
+            assertEquals(setOf("cove.justwatch", "cove.introdb"), manager.entries().map { it.id }.toSet())
         }
         http.close()
     }

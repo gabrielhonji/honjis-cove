@@ -226,6 +226,7 @@ class LocalBackendRuntime private constructor(
                         println("COVE_STARTUP stage=provider slot=$slot elapsed_ms=$elapsed results=$count")
                     } else null,
                     urlPolicy = DesktopAddonUrlPolicy,
+                    seedHonjiDefaults = System.getProperty("cove.honji.production") == "true",
                 )
                 val quality = QualityService(catalog, addons)
                 val deviceSettings = DeviceSettingsService(dataDirectory)

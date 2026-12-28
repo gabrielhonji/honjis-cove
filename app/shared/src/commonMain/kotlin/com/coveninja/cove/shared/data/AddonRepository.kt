@@ -57,8 +57,6 @@ interface AddonRepository {
     suspend fun reload()
 
     suspend fun addAddon(url: String)
-    /** Optional first-run defaults; never adds a stream provider. */
-    suspend fun installDefaultSubtitles() {}
     suspend fun setAddonEnabled(id: String, enabled: Boolean)
     suspend fun removeAddon(id: String)
     suspend fun refreshAddon(id: String)

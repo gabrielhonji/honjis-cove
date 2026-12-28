@@ -60,10 +60,6 @@ internal class LocalAddonRepository(
         addons.add(url.trim())
     }
 
-    override suspend fun installDefaultSubtitles() = mutate {
-        addons.installDefaultSubtitles()
-    }
-
     override suspend fun setAddonEnabled(id: String, enabled: Boolean) = mutate {
         addons.setEnabled(id, null, enabled)
     }

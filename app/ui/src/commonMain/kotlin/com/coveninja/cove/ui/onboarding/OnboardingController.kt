@@ -168,8 +168,6 @@ class OnboardingController(
             }
         }
 
-        if (!preview) runCatching { graph.addons.installDefaultSubtitles() }
-
         // Watch Later rather than Watching: the viewer has said these look good, not that they
         // have started them. It is also what DiscoveryService reads to build a taste profile,
         // which is the whole reason the taste step writes anything at all.

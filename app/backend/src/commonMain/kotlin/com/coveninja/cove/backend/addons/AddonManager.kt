@@ -51,6 +51,7 @@ class AddonManager(
     private val onProviderError: (AddonEntry, Throwable) -> Unit = { _, _ -> },
     private val movieImdbLookup: suspend (Int) -> String? = { null },
     private val onProviderTiming: ((slot: Int, elapsedMillis: Long, resultCount: Int) -> Unit)? = null,
+    private val seedHonjiDefaults: Boolean = false,
 ) {
     private val streamCacheMutex = Mutex()
     private val streamCache = mutableMapOf<String, CachedAddonStreams>()
@@ -70,6 +71,7 @@ class AddonManager(
         val profileId = session.profileId.value
         ensureLegacyImported(profileId)
         ensureOfficialEntries(profileId)
+        if (seedHonjiDefaults) ensureFreshProfileDefaults(profileId)
         val own = database.coveQueries.selectAddons(profileId).executeAsList().map(AddonRow::toModel)
         // sortedBy is stable, so within each group this keeps selectAddons' rowid
         // order — registration order for installed addons, seed order for the
@@ -177,12 +179,21 @@ class AddonManager(
         return entry
     }
 
-    /** Called once by first-run onboarding. These public manifests contain no account settings. */
-    suspend fun installDefaultSubtitles() {
-        val profileId = session.profileId.value
-        val ids = database.coveQueries.selectAddons(profileId).executeAsList().mapTo(mutableSetOf()) { it.addon_id }
-        defaultSubtitleAddons.filterNot { it.id in ids }.forEach { persist(profileId, it) }
-        invalidateStreamCache()
+    /** One-time initialization: existing profiles and later user removals stay untouched. */
+    private fun ensureFreshProfileDefaults(profileId: String) {
+        val marker = "honji_default_subtitles_v1:$profileId"
+        if (database.coveQueries.selectMigrationMetadata(marker).executeAsOneOrNull() != null) return
+        database.transaction {
+            if (database.coveQueries.selectMigrationMetadata(marker).executeAsOneOrNull() != null) return@transaction
+            val json = database.coveQueries.selectSettings(profileId).executeAsOneOrNull()
+            val settings = if (json == null) AppSettings() else runCatching { CoveJson.decodeFromString<AppSettings>(json) }.getOrNull() ?: return@transaction
+            val addons = database.coveQueries.selectAddons(profileId).executeAsList()
+            val pristine = settings == AppSettings() && addons.none { it.source != "official" } &&
+                database.coveQueries.selectLibraryEntries(profileId).executeAsList().isEmpty() &&
+                database.coveQueries.selectLegacyPayload(profileId, "addons").executeAsOneOrNull() == null
+            if (pristine) defaultSubtitleAddons.forEach { persist(profileId, it) }
+            database.coveQueries.upsertMigrationMetadata(marker, if (pristine) "installed" else "existing-profile")
+        }
     }
 
     suspend fun refresh(id: String?, rawUrl: String?): AddonEntry {

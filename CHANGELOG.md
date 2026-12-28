@@ -6,7 +6,7 @@
 - Adiciona configuração inicial da chave TMDB com mensagens em português e validação.
 - Define legendas PT-BR e áudio original como preferências iniciais para o novo perfil.
 - Oferece inglês e português na configuração inicial e no assistente.
-- Instala OpenSubtitles v3 e SubtitleVideo no fim da configuração inicial, sem fontes de vídeo.
+- Instala OpenSubtitles v3 e SubtitleVideo antes da configuração manual em perfis novos, sem fontes de vídeo.
 - Adiciona importação Letterboxd com prévia e confirmação na área Content do perfil.
 - Usa a API v4 do TheIntroDB para consultar segmentos.
 - Não inclui fontes de vídeo, credenciais nem sincronização de conta configurada.

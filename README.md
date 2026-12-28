@@ -2,7 +2,7 @@
 
 ## English
 
-HONJI's Cove is an independent personal adaptation of [Cove](https://github.com/coveninja/cove), an open-source media application. It is based on Cove v1.6.0, upstream commit `1db340a93cdad0e61822fd892f7d178132a54da1`. The prepared Windows candidate corresponds to HONJI's Cove code revision `25bd639`. Credit for the original application belongs to the Cove project and its contributors.
+HONJI's Cove is an independent personal adaptation of [Cove](https://github.com/coveninja/cove), an open-source media application. It is based on Cove v1.6.0, upstream commit `1db340a93cdad0e61822fd892f7d178132a54da1`. The prepared Windows candidate corresponds to HONJI's Cove code revision `c03e943`. Credit for the original application belongs to the Cove project and its contributors.
 
 This version adds or adapts Letterboxd import and review, half-star ratings, profile-aware recommendations, subtitle and audio menus, catalog controls, Windows fullscreen behavior, and player stability. It does not host media or include a video source. Availability and access depend on the provider you choose and your rights to its content.
 
@@ -15,7 +15,7 @@ This version adds or adapts Letterboxd import and review, half-star ratings, pro
 
 English is the initial interface language; Portuguese (Brazil) can be selected in setup or under **Interface → Language**. The assistant and import screens include Portuguese; other menus can remain in English. Audio defaults to original and preferred subtitles to Brazilian Portuguese when available. Both can be changed in settings.
 
-After setup, OpenSubtitles v3 and SubtitleVideo are added as subtitle addons. JustWatch and IntroSkip are existing Cove utilities. These addons do not guarantee subtitles for every title or edition. No additional playback source is installed by default.
+Fresh profiles start with OpenSubtitles v3 and SubtitleVideo as subtitle addons, along with the existing Cove utilities JustWatch and IntroSkip. These addons do not guarantee subtitles for every title or edition. No additional playback source is installed by default.
 
 ### Letterboxd
 
@@ -35,7 +35,7 @@ HONJI's Cove builds on the work of the [Cove project](https://github.com/covenin
 
 ## Português (Brasil)
 
-HONJI's Cove é uma adaptação pessoal e independente do [Cove](https://github.com/coveninja/cove), um aplicativo de mídia de código aberto. Ela usa como base o Cove v1.6.0, commit upstream `1db340a93cdad0e61822fd892f7d178132a54da1`. O candidato Windows preparado corresponde à revisão `25bd639` do código HONJI's Cove. O crédito pelo aplicativo original pertence ao projeto Cove e seus colaboradores.
+HONJI's Cove é uma adaptação pessoal e independente do [Cove](https://github.com/coveninja/cove), um aplicativo de mídia de código aberto. Ela usa como base o Cove v1.6.0, commit upstream `1db340a93cdad0e61822fd892f7d178132a54da1`. O candidato Windows preparado corresponde à revisão `c03e943` do código HONJI's Cove. O crédito pelo aplicativo original pertence ao projeto Cove e seus colaboradores.
 
 Esta versão adiciona ou adapta importação e revisão do Letterboxd, avaliações com meias estrelas, recomendações por perfil, menus de legenda e áudio, controles de catálogo, comportamento de tela cheia no Windows e estabilidade do player. Ela não hospeda mídia nem inclui uma fonte de vídeo. A disponibilidade e o acesso dependem do fornecedor escolhido e dos seus direitos sobre o conteúdo.
 
@@ -48,7 +48,7 @@ Esta versão adiciona ou adapta importação e revisão do Letterboxd, avaliaç�
 
 O idioma inicial da interface é inglês; português (Brasil) pode ser escolhido no assistente ou em **Interface → Language**. O assistente e a importação incluem português; outros menus podem continuar em inglês. O áudio padrão é o original e as legendas preferidas são em português brasileiro quando disponíveis. Ambos podem ser alterados nas configurações.
 
-Ao concluir a configuração, OpenSubtitles v3 e SubtitleVideo são adicionados como addons de legenda. JustWatch e IntroSkip são utilidades já existentes no Cove. Esses addons não garantem legenda para todo título ou edição. Nenhuma fonte adicional de reprodução é instalada por padrão.
+Perfis novos já começam com os addons de legenda OpenSubtitles v3 e SubtitleVideo, além das utilidades JustWatch e IntroSkip, existentes no Cove. Esses addons não garantem legenda para todo título ou edição. Nenhuma fonte adicional de reprodução é instalada por padrão.
 
 ### Letterboxd
 
