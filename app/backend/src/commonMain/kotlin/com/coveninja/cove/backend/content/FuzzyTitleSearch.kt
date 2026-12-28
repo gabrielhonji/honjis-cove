@@ -3,7 +3,14 @@ package com.coveninja.cove.backend.content
 /** Bound fallback requests: omit the final word first, then other longer words. */
 internal fun typoFallbackQueries(query: String): List<String> {
     val words = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-    if (words.size < 3 || query.length < 12) return emptyList()
+    if (words.size == 1) {
+        val word = words.singleOrNull().orEmpty()
+        return if (word.length >= 7) listOf(word.dropLast(3), word.dropLast(2)).distinct() else emptyList()
+    }
+    if (words.size == 2) {
+        return if (words.all { it.length >= 3 }) listOf(words.first(), words.last()) else emptyList()
+    }
+    if (query.length < 12) return emptyList()
     val indices = listOf(words.lastIndex) + words.indices.filter { it != words.lastIndex && words[it].length >= 3 }
     return indices.take(4).map { index -> words.filterIndexed { i, _ -> i != index }.joinToString(" ") }.distinct()
 }

@@ -103,7 +103,8 @@ class LocalContentRepository(
                 results = regular.sortedBy { if (normalizedSearchTitle(it.displayTitle) == normalizedSearchTitle(query)) 0 else 1 },
                 people = results.people,
             )
-            if (regular.none { isSingleTypo(query, it.displayTitle) }) {
+            val normalizedQuery = normalizedSearchTitle(query)
+            if (regular.none { isSingleTypo(query, it.displayTitle) || normalizedSearchTitle(it.displayTitle).startsWith(normalizedQuery) }) {
                 val additional = coroutineScope {
                     typoFallbackQueries(query).map { variant -> async {
                         try { catalog.searchPrimary(variant) } catch (error: Exception) {

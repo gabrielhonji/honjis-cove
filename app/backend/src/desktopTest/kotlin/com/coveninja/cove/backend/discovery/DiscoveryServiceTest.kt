@@ -35,8 +35,32 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 
 class DiscoveryServiceTest {
+    @Test fun `changing rating thresholds refreshes taste without changing the stored rating`() = runTest {
+        fixture { library, service, _, _, settings ->
+            library.add(10, MediaType.Movie, "Rated")
+            library.setStatus(10, MediaType.Movie, LibraryStatus.Finished)
+            library.setRating(10, MediaType.Movie, 3.5)
+            assertTrue(service.favorites(10).isEmpty())
+            settings.update(settings.current().copy(recommendationRatingThresholds = listOf(2.5, 3.0, 3.5, 4.5)))
+            assertEquals(10, service.favorites(10).single().tmdbId)
+            assertEquals(3.5, library.entries.value.let { state ->
+                (state as com.coveninja.cove.shared.data.LibraryState.Ready).entries.single().rating
+            })
+        }
+    }
+
+    @Test fun `not interested is a modest negative signal and excludes the dismissed title`() = runTest {
+        fixture { library, service, _, _, _ ->
+            library.setDismissed(10, MediaType.Movie, true)
+            assertTrue(service.insights().negativeContributors.any { it.tmdbId == 10 && it.weight < 0 })
+            val recommendations = service.recommend("movie", 10)
+            assertTrue(recommendations.none { it.id == 10 })
+            assertEquals(101, recommendations.first().id)
+        }
+    }
+
     @Test fun `positive explicit ratings can seed similar titles before marking finished`() = runTest {
-        fixture { library, service, _, _ ->
+        fixture { library, service, _, _, _ ->
             library.add(10, MediaType.Movie, "Rated positively")
             library.setRating(10, MediaType.Movie, 4.5)
             assertEquals(10, service.favorites(10).single().tmdbId)
@@ -45,7 +69,7 @@ class DiscoveryServiceTest {
 
     @Test
     fun `finished highly rated titles shape ranking and insights`() = runTest {
-        fixture { library, service, _, _ ->
+        fixture { library, service, _, _, _ ->
             library.add(10, MediaType.Movie, "Loved", "/loved.jpg", 8.0)
             library.setStatus(10, MediaType.Movie, LibraryStatus.Finished)
             library.setRating(10, MediaType.Movie, 5.0)
@@ -62,7 +86,7 @@ class DiscoveryServiceTest {
 
     @Test
     fun `custom algorithm endpoint rejects private network targets before I O`() = runTest {
-        fixture { _, service, _, _ ->
+        fixture { _, service, _, _, _ ->
             val result = service.testCustomAlgorithm("http://127.0.0.1:8080/rank")
 
             assertFalse(result.ok)
@@ -71,7 +95,7 @@ class DiscoveryServiceTest {
     }
 
     @Test fun `negative ratings exclusion and profile cache remain independent`() = runTest {
-        fixture { library,service,profiles,_ ->
+        fixture { library,service,profiles,_,_ ->
             val honji=(profiles.profiles.value as com.coveninja.cove.shared.data.ProfilesState.Ready).activeProfileId
             library.add(10,MediaType.Movie,"Low rated")
             library.setStatus(10,MediaType.Movie,LibraryStatus.Finished)
@@ -88,7 +112,7 @@ class DiscoveryServiceTest {
     }
 
     @Test fun `neutral and unrated finished titles are not positive seeds and edits reuse metadata`() = runTest {
-        fixture {library,service,_,requests ->
+        fixture {library,service,_,requests,_ ->
             library.add(10,MediaType.Movie,"Synthetic")
             library.setStatus(10,MediaType.Movie,LibraryStatus.Finished)
             assertTrue(service.favorites(10).isEmpty())
@@ -105,7 +129,7 @@ class DiscoveryServiceTest {
     }
 
     private suspend fun fixture(
-        test: suspend (LocalLibraryRepository, DiscoveryService, com.coveninja.cove.backend.store.LocalProfileRepository, MutableList<String>) -> Unit,
+        test: suspend (LocalLibraryRepository, DiscoveryService, com.coveninja.cove.backend.store.LocalProfileRepository, MutableList<String>, LocalSettingsRepository) -> Unit,
     ) {
         val dir = Files.createTempDirectory("cove-discovery")
         val clock = Clock.fixed(Instant.parse(FIXED_NOW), ZoneOffset.UTC)
@@ -156,6 +180,7 @@ class DiscoveryServiceTest {
                     ),
                     com.coveninja.cove.backend.store.LocalProfileRepository(store.database,session,{"profile-${++id}"},now),
                     requests,
+                    settings,
                 )
             } finally {
                 customHttp.close()

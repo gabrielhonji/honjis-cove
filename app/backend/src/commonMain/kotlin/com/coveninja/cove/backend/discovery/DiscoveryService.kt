@@ -295,7 +295,7 @@ class DiscoveryService(
                 ?.let { return@withLock it.profile }
             val semaphore = Semaphore(6)
             val signals = coroutineScope {
-                entries.map { entry ->
+                val rated = entries.map { entry ->
                     async {
                         semaphore.withPermit {
                             val type = if (entry.media_type == "movie") MediaType.Movie else MediaType.Tv
@@ -312,7 +312,21 @@ class DiscoveryService(
                             )
                         }
                     }
-                }.awaitAll()
+                }
+                // A dismissal is an explicit, modest negative signal, not a star rating.
+                // Limit metadata work and avoid double-counting a still-present library entry.
+                val entryKeys = entries.mapTo(mutableSetOf()) { it.media_type to it.tmdb_id }
+                val rejected = dismissals.asSequence()
+                    .filterNot { (it.media_type to it.tmdb_id) in entryKeys }
+                    .take(12).map { dismissed -> async {
+                        semaphore.withPermit {
+                            val type = if (dismissed.media_type == "movie") MediaType.Movie else MediaType.Tv
+                            val details = safeDetails(dismissed.tmdb_id.toInt(), type)
+                            val weight = signalWeight("finished", thresholds[0], dismissed.dismissed_at, thresholds)
+                            TasteSignal(dismissed.tmdb_id.toInt(), type, details?.title.orEmpty(), details?.posterPath.orEmpty(), weight, details)
+                        }
+                    } }.toList()
+                rated.awaitAll() + rejected.awaitAll()
             }
             val profile = buildProfile(signals, entries.mapTo(mutableSetOf()) { "${it.media_type}:${it.tmdb_id}" }.apply {
                 dismissals.forEach { add("${it.media_type}:${it.tmdb_id}") }

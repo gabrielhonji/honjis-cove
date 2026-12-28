@@ -14,6 +14,7 @@ class TimestampsTest {
         assertEquals(SegmentKind.Credits, segment.kind)
         assertEquals(2899.042, segment.startSeconds)
         assertEquals(3000.0, segment.endSeconds)
+        assertTrue(MediaTimestamps(preview = listOf(TimestampSegment(startMs = 1000))).labelled(3000.0).isEmpty())
     }
 
     @Test

@@ -44,7 +44,7 @@ fun MediaTimestamps.labelled(durationSeconds: Double = 0.0): List<LabelledSegmen
     fun addAll(kind: SegmentKind, segments: List<TimestampSegment>) {
         segments.forEach { segment ->
             val start = segment.startSeconds
-            val end = segment.endSeconds ?: if (kind == SegmentKind.Credits || kind == SegmentKind.Preview) durationSeconds.takeIf { it.isFinite() && it > 0.0 } else null
+            val end = segment.endSeconds ?: if (kind == SegmentKind.Credits) durationSeconds.takeIf { it.isFinite() && it > 0.0 } else null
             if (start != null && end != null && end > start) {
                 add(LabelledSegment(kind, start, end))
             }
