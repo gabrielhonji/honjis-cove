@@ -79,6 +79,13 @@ import com.coveninja.cove.ui.components.media.MyListCategory
 import com.coveninja.cove.ui.components.media.drag.MediaDragPayload
 import com.coveninja.cove.ui.components.menu.CMenuItem
 import com.coveninja.cove.ui.model.Media
+import com.coveninja.cove.ui.model.toDomainType
+import com.coveninja.cove.ui.state.LocalAppGraph
+import com.coveninja.cove.shared.data.ProfilesState
+import com.coveninja.cove.shared.data.SettingsState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.coveninja.cove.ui.platform.hasPointerHover
 import com.coveninja.cove.ui.platform.onSecondaryClick
 
@@ -350,6 +357,14 @@ fun MediaCard(
         )
 
         contextMenuState?.let { menu ->
+            val graph = LocalAppGraph.current
+            val profiles by graph.profiles.profiles.collectAsState()
+            val settings by graph.settings.settings.collectAsState()
+            val scope = rememberCoroutineScope()
+            var feedbackError by remember(menu) { mutableStateOf(false) }
+            val profileId = (profiles as? ProfilesState.Ready)?.activeProfileId
+            val feedbackKey = media.type.toDomainType()?.let { "${it.wireName}:${media.tmdbId}" }
+            val liked = feedbackKey != null && feedbackKey in (settings as? SettingsState.Ready)?.settings?.recommendationLikes.orEmpty()
             Box(
                 modifier = Modifier
                     .offset {
@@ -371,6 +386,22 @@ fun MediaCard(
                     onSetMyListCategory = onSetMyListCategory,
                     onRemoveFromMyList = onRemoveFromMyList,
                     onToggleWatched = onMarkAsWatched,
+                    leadingActions = {
+                        if (graph.settings.supportsRecommendationFeedback && profileId != null && feedbackKey != null && media.tmdbId > 0) {
+                            CMenuItem(
+                                text = if (liked) "Remove more like this" else "More like this",
+                                iconName = if (liked) "lucide:check" else "lucide:sparkles",
+                                onClick = {
+                                    scope.launch {
+                                        val saved = runCatching { graph.settings.setRecommendationLike(profileId, feedbackKey, !liked) }.getOrDefault(false)
+                                        if (saved) menu.visible = false else feedbackError = true
+                                    }
+                                },
+                            )
+                            if (feedbackError) Text("Could not save feedback. Check the active profile and try again.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 12.dp))
+                            MenuSectionDivider()
+                        }
+                    },
                 )
             }
         }

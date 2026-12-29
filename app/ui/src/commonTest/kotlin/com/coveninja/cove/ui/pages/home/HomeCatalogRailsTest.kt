@@ -24,6 +24,16 @@ import kotlinx.coroutines.test.runTest
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeCatalogRailsTest {
+    @Test fun `personal rail refresh records the fingerprint that was actually resolved`() = runTest {
+        val graph = FixtureAppGraph()
+        val controller = HomeController(graph.content, graph.discovery, graph.addons, this)
+        controller.refreshPersonal(HomeLayout.Default, 1)
+        advanceUntilIdle()
+        assertEquals(1, controller.resolvedFingerprint)
+        controller.refreshPersonal(HomeLayout.Default, 2)
+        advanceUntilIdle()
+        assertEquals(2, controller.resolvedFingerprint)
+    }
 
     /**
      * Nothing draws catalog rows unless the controller asks the addon repository for them

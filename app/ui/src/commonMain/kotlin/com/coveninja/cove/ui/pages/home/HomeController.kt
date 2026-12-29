@@ -56,6 +56,8 @@ class HomeController(
     var recommendationType by mutableStateOf(DomainMediaType.Movie)
         private set
     private var libraryFingerprint:Int?=null
+    var resolvedFingerprint: Int? by mutableStateOf(null)
+        private set
     var personalizing by mutableStateOf(false)
         private set
 
@@ -205,12 +207,14 @@ class HomeController(
         personalSelectionUsed = wanted
         personalJob?.cancel()
         personalizing = true
+        val fingerprintForRequest = libraryFingerprint
 
         personalJob = scope.launch {
             try {
                 val resolved=resolvePersonal(layout)
                 personalOutcome=if(resolved.isEmpty()) "empty" else if(resolved==personalRails) "unchanged" else "updated"
                 personalRails=resolved
+                resolvedFingerprint=fingerprintForRequest
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

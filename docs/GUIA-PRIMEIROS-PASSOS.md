@@ -35,6 +35,10 @@ Cove needs a compatible provider to find videos; none is included. In the setup 
 
 Search for a title, open its details, select **Watch**, and choose an option. Availability, language, and speed depend on the provider. Use the player controls for audio and subtitles. Playback and automatic subtitle selection in this distribution still need final testing.
 
+For a series, open **Segment timing** (the clock in the player controls) to adjust intro, recap and credits timing for the series or a season. Use `-2:49` to start 2 minutes and 49 seconds earlier, for example. These adjustments apply to external timestamps; labelled chapters in the video take precedence. Settings are local to the active profile. Offline downloads are not yet available.
+
+Right-click a poster and select **More like this** to influence recommendations without changing your rating. After changing rating boundaries in **Settings → Content**, return to Home and select **Show updates**, or restart the app.
+
 ### 5. Import from Letterboxd
 
 1. Sign in on Letterboxd and open [Export your data](https://letterboxd.com/user/exportdata/). Generate and download the export ZIP.
@@ -95,6 +99,10 @@ O padrão preparado é legenda em português do Brasil e áudio original, quando
 O Cove precisa de um fornecedor compatível para encontrar vídeos; ele não inclui um. Na configuração inicial, cole o endereço completo do fornecedor no campo de fontes e clique em **Add**. Mais tarde, procure **Profile → Addons → Provider addons → Add an addon**. Escolha somente fontes que você tenha direito de usar. Um fornecedor de legendas é separado de uma fonte de vídeo.
 
 Pesquise um título pela lupa, abra os detalhes, clique em **Watch** e escolha uma opção. A disponibilidade, o idioma e a velocidade dependem do fornecedor. Para áudio e legendas, use os controles do player. A reprodução e a escolha automática de legenda desta distribuição ainda precisam de teste final.
+
+Em uma série, abra **Segment timing** (o relógio nos controles do player) para ajustar abertura, recap e créditos por série ou temporada. Por exemplo, `-2:49` antecipa o momento em 2 minutos e 49 segundos. O ajuste vale para marcações externas; capítulos identificados no vídeo têm prioridade. As configurações são locais ao perfil ativo. Downloads offline ainda não estão disponíveis.
+
+Clique com o botão direito em um pôster e selecione **More like this** para influenciar recomendações sem alterar sua nota. Depois de mudar os limites em **Settings → Content**, volte à Home e selecione **Show updates**, ou reinicie o aplicativo.
 
 ### 5. Importar do Letterboxd
 

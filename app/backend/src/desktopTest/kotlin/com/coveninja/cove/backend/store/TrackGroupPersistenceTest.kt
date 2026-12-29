@@ -17,6 +17,38 @@ import kotlinx.serialization.decodeFromString
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrackGroupPersistenceTest {
+    @Test fun `segment offsets and recommendation feedback stay with their profile`() = runTest {
+        val dir = Files.createTempDirectory("honji-profile-segments")
+        DesktopDatabase.inMemory().use { store ->
+            LegacyMigration(store.database, dir) { "primary" }.importIfNeeded()
+            val session = ActiveProfileSession(store.database)
+            val profiles = LocalProfileRepository(store.database, session, { "B" }, { "now" })
+            val settings = LocalSettingsRepository(store.database, session, backgroundScope, { "now" }, { "synthetic-token" })
+            runCurrent()
+            val value = com.coveninja.cove.shared.model.SegmentOffsets(creditsSeconds = -169)
+            assertTrue(settings.setSegmentOffsets("primary", "tv:99:season:1", value))
+            assertTrue(settings.setRecommendationLike("primary", "movie:10", true))
+            profiles.create("Other")
+            profiles.activate("B")
+            runCurrent()
+            assertFalse(settings.setSegmentOffsets("primary", "tv:99", value))
+            assertFalse(settings.setRecommendationLike("primary", "movie:11", true))
+            assertTrue(settings.current().segmentOffsets.isEmpty())
+            assertTrue(settings.current().recommendationLikes.isEmpty())
+            profiles.activate("primary")
+            runCurrent()
+            assertEquals(value, settings.current().segmentOffsets["tv:99:season:1"])
+            assertEquals(listOf("movie:10"), settings.current().recommendationLikes)
+            settings.update(settings.current().copy(recommendationRatingThresholds = listOf(1.5, 2.5, 3.5, 5.0)))
+            settings.mergeFromRemote(AppSettings(updatedAt = "zzzz"))
+            assertEquals(value, settings.current().segmentOffsets["tv:99:season:1"])
+            assertEquals(listOf("movie:10"), settings.current().recommendationLikes)
+            assertEquals(listOf(1.5, 2.5, 3.5, 5.0), settings.current().recommendationRatingThresholds)
+            assertTrue(settings.snapshotForSync().segmentOffsets.isEmpty())
+            assertTrue(settings.snapshotForSync().recommendationLikes.isEmpty())
+        }
+    }
+
     @Test
     fun `group choices persist across reopening and stay independent by profile and kind`() = runTest {
         val dir = Files.createTempDirectory("honji-track-groups")

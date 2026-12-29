@@ -64,7 +64,9 @@ internal class WindowsNativeFullscreen(private val window: Frame, private val st
         val native = FullscreenPlacement().also { check(api.GetWindowPlacement(hwnd,it)) }
         val monitor = FullscreenMonitor().also { check(api.GetMonitorInfoW(api.MonitorFromWindow(hwnd,2),it)) }.monitor
         val logical = window.graphicsConfiguration.bounds
-        val saved = Previous(api.GetWindowLongW(hwnd,-16),api.GetWindowLongW(hwnd,-20),native,state.placement,state.size,state.position,java.awt.Rectangle(window.bounds))
+        // Native placement is authoritative if Compose has not yet observed a recent
+        // restore/maximize event when F11 is pressed.
+        val saved = Previous(api.GetWindowLongW(hwnd,-16),api.GetWindowLongW(hwnd,-20),native,windowPlacementForNative(native.showCmd,state.placement),state.size,state.position,java.awt.Rectangle(window.bounds))
         previous = saved
         try {
             Snapshot.withMutableSnapshot {
@@ -94,6 +96,7 @@ internal class WindowsNativeFullscreen(private val window: Frame, private val st
         check(api.SetWindowPos(hwnd,null,0,0,0,0,FRAME_CHANGED or 0x0001 or 0x0002))
         previous = null
         java.awt.EventQueue.invokeLater {
+            if (!window.isDisplayable) return@invokeLater
             // Insets change after Win32 frame restoration without a Java resize event.
             // Notify the existing Compose/Skia peer after that native transition settles.
             window.dispatchEvent(java.awt.event.ComponentEvent(window, java.awt.event.ComponentEvent.COMPONENT_RESIZED))
@@ -102,4 +105,10 @@ internal class WindowsNativeFullscreen(private val window: Frame, private val st
     }
 
     private companion object { const val FRAME_CHANGED = 0x0020 or 0x0004 or 0x0010 or 0x4000 }
+}
+
+internal fun windowPlacementForNative(showCmd: Int, fallback: WindowPlacement): WindowPlacement = when (showCmd) {
+    1, 4, 5, 8, 9 -> WindowPlacement.Floating
+    3 -> WindowPlacement.Maximized
+    else -> fallback
 }

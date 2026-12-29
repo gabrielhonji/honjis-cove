@@ -118,6 +118,9 @@ fun HomePage(
     val graph = LocalAppGraph.current
     val calendarState by graph.calendar.calendar.collectAsState()
     val settingsState by graph.settings.settings.collectAsState()
+    val ratingThresholds = (settingsState as? SettingsState.Ready)?.settings?.recommendationRatingThresholds.orEmpty()
+    val recommendationLikes = (settingsState as? SettingsState.Ready)?.settings?.recommendationLikes.orEmpty()
+    val personalFingerprint = 31 * (31 * index.entries.hashCode() + ratingThresholds.hashCode()) + recommendationLikes.hashCode()
     val actions = rememberMediaActions(index)
 
     // Reconciled against the catalogs that actually became rails: those are the only catalog
@@ -140,12 +143,12 @@ fun HomePage(
             graph.calendar.refresh(force = false)
         }
     }
-    LaunchedEffect(controller, initialContentReady, layout, index.entries) {
+    LaunchedEffect(controller, initialContentReady, layout, index.entries, ratingThresholds, recommendationLikes) {
         if (initialContentReady) {
             withFrameNanos { }
             withFrameNanos { }
             withFrameNanos { }
-            controller.refreshPersonal(layout,index.entries.hashCode())
+            controller.refreshPersonal(layout,personalFingerprint)
             controller.loadCatalogs(layout)
         }
     }
@@ -236,6 +239,9 @@ fun HomePage(
 
         else -> HomeReady(
             layout = layout,
+            recommendationLikes = recommendationLikes,
+            personalFingerprint = personalFingerprint,
+            resolvedFingerprint = controller.resolvedFingerprint,
             hero = hero,
             heroArt = hero?.let { controller.heroArt(it.media) },
             greeting = greeting,
@@ -313,6 +319,9 @@ private sealed interface HomeSection {
 @Composable
 private fun HomeReady(
     layout: HomeLayout,
+    recommendationLikes: List<String>,
+    personalFingerprint: Int,
+    resolvedFingerprint: Int?,
     hero: HomeHero?,
     heroArt: Media?,
     greeting: String,
@@ -354,6 +363,13 @@ private fun HomeReady(
     // Retain exposed recommendation slots for this visit/profile. Unexposed slots
     // take fresh data; library badges and progress remain reactive independently.
     var refreshGeneration by remember(profileId) { androidx.compose.runtime.mutableStateOf(0) }
+    var displayedLikes by remember(profileId) { androidx.compose.runtime.mutableStateOf(recommendationLikes) }
+    LaunchedEffect(recommendationLikes, personalFingerprint, resolvedFingerprint) {
+        if (recommendationLikes != displayedLikes && resolvedFingerprint == personalFingerprint) {
+            displayedLikes = recommendationLikes
+            refreshGeneration++
+        }
+    }
     var recommendationsOpen by remember(profileId) { androidx.compose.runtime.mutableStateOf(false) }
     val exposedRails = remember(profileId,refreshGeneration) { mutableMapOf<String, HomeRail>() }
     val pendingRecommendations=rails.any {fresh -> fresh.section==HomeSectionKind.PickedForYou.key && exposedRails[fresh.section]?.media?.map {it.id}?.let {it!=fresh.media.map {m->m.id}}==true}

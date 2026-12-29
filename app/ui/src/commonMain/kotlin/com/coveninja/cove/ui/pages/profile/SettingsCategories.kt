@@ -690,7 +690,7 @@ fun SettingsCategoryContent(
                         }
                         SettingChoice(
                             title = "$name from",
-                            description = if (index == 0) "Lower ratings are very negative. Unrated titles remain unrated." else null,
+                            description = if (index == 0) "Lower ratings are very negative. Unrated titles remain unrated. After changing a threshold, return Home and select Show updates, or restart Cove." else null,
                             options = options.map { it.toString() to "${it}★" },
                             selected = ratingThresholds[index].toString(),
                             onSelect = { selected -> editor.edit {

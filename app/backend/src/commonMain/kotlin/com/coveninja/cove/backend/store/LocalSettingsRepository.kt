@@ -8,6 +8,7 @@ import com.coveninja.cove.backend.db.CoveDatabase
 import com.coveninja.cove.shared.data.SettingsRepository
 import com.coveninja.cove.shared.data.SettingsState
 import com.coveninja.cove.shared.model.AppSettings
+import com.coveninja.cove.shared.model.SegmentOffsets
 import com.coveninja.cove.shared.network.CoveJson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +27,8 @@ class LocalSettingsRepository(
     private val now: () -> String,
     private val newRemoteToken: () -> String,
 ) : SettingsRepository {
+    override val supportsRecommendationFeedback: Boolean get() = true
+    override val supportsSegmentOffsets: Boolean get() = true
     private val mutation = Mutex()
     private val _settings = MutableStateFlow<SettingsState>(SettingsState.Loading)
     override val settings: StateFlow<SettingsState> = _settings.asStateFlow()
@@ -45,6 +48,24 @@ class LocalSettingsRepository(
 
     override suspend fun update(settings: AppSettings) = mutation.withLock {
         writeSettings(session.profileId.value, settings)
+    }
+
+    override suspend fun setRecommendationLike(profileId: String, key: String, liked: Boolean): Boolean = mutation.withLock {
+        if (session.profileId.value != profileId || !Regex("^(movie|tv):[1-9][0-9]*$").matches(key) || key.substringAfter(':').toIntOrNull() == null) return@withLock false
+        val current = read(profileId)
+        val without = current.recommendationLikes.filterNot { it == key }
+        val updated = if (liked) (without + key).takeLast(100) else without
+        writeSettings(profileId, current.copy(recommendationLikes = updated))
+        true
+    }
+
+    override suspend fun setSegmentOffsets(profileId: String, key: String, value: SegmentOffsets?): Boolean = mutation.withLock {
+        if (session.profileId.value != profileId || !Regex("^tv:[1-9][0-9]*(?::season:[0-9]+)?$").matches(key)) return@withLock false
+        if (value != null && listOf(value.introSeconds, value.recapSeconds, value.creditsSeconds).any { it !in -86_400L..86_400L }) return@withLock false
+        val current = read(profileId)
+        val updated = if (value == null) current.segmentOffsets - key else current.segmentOffsets + (key to value)
+        writeSettings(profileId, current.copy(segmentOffsets = updated))
+        true
     }
 
     override suspend fun setTrackGroupCollapsed(profileId: String, subtitles: Boolean, language: String, collapsed: Boolean): Boolean = mutation.withLock {
@@ -88,6 +109,11 @@ class LocalSettingsRepository(
 
     internal fun snapshotForSync(profileId: String = session.profileId.value): AppSettings =
         read(profileId).copy(
+            // Older clients do not know these fields and may overwrite them on sync.
+            // Keep these profile preferences local until every client can preserve them.
+            segmentOffsets = emptyMap(),
+            recommendationLikes = emptyList(),
+            recommendationRatingThresholds = AppSettings().recommendationRatingThresholds,
             remoteAccessEnabled = false,
             remoteAccessToken = "",
             allowLanStreamSources = false,
@@ -106,6 +132,9 @@ class LocalSettingsRepository(
         val remoteIsNewer = incoming.updatedAt.orEmpty() > local.updatedAt.orEmpty()
         val merged = when {
             remoteIsNewer -> incoming.copy(
+                segmentOffsets = local.segmentOffsets,
+                recommendationLikes = local.recommendationLikes,
+                recommendationRatingThresholds = local.recommendationRatingThresholds,
                 remoteAccessEnabled = local.remoteAccessEnabled,
                 remoteAccessToken = local.remoteAccessToken,
                 allowLanStreamSources = local.allowLanStreamSources,

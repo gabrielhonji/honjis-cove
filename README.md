@@ -2,11 +2,13 @@
 
 ## English
 
-HONJI's Cove is an independent personal adaptation of [Cove](https://github.com/coveninja/cove), an open-source media application. It is based on Cove v1.6.0, upstream commit `1db340a93cdad0e61822fd892f7d178132a54da1`. The prepared Windows candidate corresponds to HONJI's Cove code revision `b8845ef`. Credit for the original application belongs to the Cove project and its contributors.
+HONJI's Cove is an independent personal adaptation of [Cove](https://github.com/coveninja/cove), an open-source media application. It is based on Cove v1.6.0, upstream commit `1db340a93cdad0e61822fd892f7d178132a54da1`. The prepared Windows candidate corresponds to HONJI's Cove code revision `f107bc8`. Credit for the original application belongs to the Cove project and its contributors.
 
 This version adds or adapts Letterboxd import and review, half-star ratings, profile-aware recommendations, subtitle and audio menus, catalog controls, Windows fullscreen behavior, and player stability. It does not host media or include a video source. Availability and access depend on the provider you choose and your rights to its content.
 
 Under **Settings → Content**, rating boundaries can be adjusted per profile for recommendations. Search can recover some single-letter typos. Credits depend on the timestamps available from external providers; offline downloads are not yet supported.
+
+During a series, **Segment timing** adjusts external intro, recap and credits timestamps for the series or one season. Negative values advance the timing; positive values delay it. Labelled chapters in the video take precedence. Right-click a poster and choose **More like this** to influence recommendations without changing your rating. These preferences remain local to each profile. After changing rating boundaries, return to Home and select **Show updates**, or restart the app.
 
 ### Windows: download and first opening
 
@@ -37,11 +39,13 @@ HONJI's Cove builds on the work of the [Cove project](https://github.com/covenin
 
 ## Português (Brasil)
 
-HONJI's Cove é uma adaptação pessoal e independente do [Cove](https://github.com/coveninja/cove), um aplicativo de mídia de código aberto. Ela usa como base o Cove v1.6.0, commit upstream `1db340a93cdad0e61822fd892f7d178132a54da1`. O candidato Windows preparado corresponde à revisão `b8845ef` do código HONJI's Cove. O crédito pelo aplicativo original pertence ao projeto Cove e seus colaboradores.
+HONJI's Cove é uma adaptação pessoal e independente do [Cove](https://github.com/coveninja/cove), um aplicativo de mídia de código aberto. Ela usa como base o Cove v1.6.0, commit upstream `1db340a93cdad0e61822fd892f7d178132a54da1`. O candidato Windows preparado corresponde à revisão `f107bc8` do código HONJI's Cove. O crédito pelo aplicativo original pertence ao projeto Cove e seus colaboradores.
 
 Esta versão adiciona ou adapta importação e revisão do Letterboxd, avaliações com meias estrelas, recomendações por perfil, menus de legenda e áudio, controles de catálogo, comportamento de tela cheia no Windows e estabilidade do player. Ela não hospeda mídia nem inclui uma fonte de vídeo. A disponibilidade e o acesso dependem do fornecedor escolhido e dos seus direitos sobre o conteúdo.
 
 Em **Settings → Content**, os limites de avaliação usados nas recomendações podem ser ajustados por perfil. A busca recupera alguns erros de uma letra. Os créditos dependem das marcações disponíveis em serviços externos; downloads offline ainda não estão disponíveis.
+
+Durante uma série, **Segment timing** ajusta as marcações externas de abertura, recap e créditos para toda a série ou uma temporada. Valores negativos antecipam o momento; positivos atrasam. Capítulos identificados no vídeo têm prioridade. Clique com o botão direito em um pôster e escolha **More like this** para influenciar as recomendações sem alterar sua nota. Essas preferências são locais e independentes por perfil. Depois de alterar os limites das notas, volte à Home e selecione **Show updates**, ou reinicie o aplicativo.
 
 ### Windows: baixar e abrir pela primeira vez
 

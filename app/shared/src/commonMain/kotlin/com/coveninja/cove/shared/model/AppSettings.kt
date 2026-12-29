@@ -13,6 +13,10 @@ import kotlinx.serialization.Serializable
 // added to storage it must be added here in the same change.
 @Serializable
 data class AppSettings(
+    /** Profile-specific external segment corrections, keyed by series or season. */
+    val segmentOffsets: Map<String, SegmentOffsets> = emptyMap(),
+    /** Explicit recommendation feedback, separate from ratings and watchlist. */
+    val recommendationLikes: List<String> = emptyList(),
     /** Minimum stars for negative, neutral, positive and very positive, respectively. */
     val recommendationRatingThresholds: List<Double> = listOf(2.5, 3.0, 4.0, 4.5),
     val openOnMute: Boolean = false,

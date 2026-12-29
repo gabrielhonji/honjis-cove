@@ -1005,11 +1005,26 @@ private class FixtureLibraryRepository : LibraryRepository {
 }
 
 private class FixtureSettingsRepository : SettingsRepository {
+    override val supportsSegmentOffsets: Boolean get() = true
+    override val supportsRecommendationFeedback: Boolean get() = true
     private val _settings = MutableStateFlow<SettingsState>(SettingsState.Ready(fixtureSettings))
     override val settings: StateFlow<SettingsState> = _settings
 
     override suspend fun update(settings: AppSettings) {
         _settings.value = SettingsState.Ready(settings)
+    }
+
+    override suspend fun setSegmentOffsets(profileId: String, key: String, value: com.coveninja.cove.shared.model.SegmentOffsets?): Boolean {
+        val current = (_settings.value as? SettingsState.Ready)?.settings ?: return false
+        update(current.copy(segmentOffsets = if (value == null) current.segmentOffsets - key else current.segmentOffsets + (key to value)))
+        return true
+    }
+
+    override suspend fun setRecommendationLike(profileId: String, key: String, liked: Boolean): Boolean {
+        val current = (_settings.value as? SettingsState.Ready)?.settings ?: return false
+        val remaining = current.recommendationLikes.filterNot { it == key }
+        update(current.copy(recommendationLikes = if (liked) remaining + key else remaining))
+        return true
     }
 }
 

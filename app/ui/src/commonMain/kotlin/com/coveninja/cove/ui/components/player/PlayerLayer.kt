@@ -47,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -101,6 +102,11 @@ import com.coveninja.cove.ui.state.MediaTrack
 import com.coveninja.cove.ui.state.identity
 import com.coveninja.cove.ui.state.nextEpisodeAfter
 import com.coveninja.cove.ui.state.playbackSegments
+import com.coveninja.cove.ui.state.shiftedExternalSegments
+import com.coveninja.cove.shared.model.offsetsFor
+import com.coveninja.cove.shared.model.seriesOffsetKey
+import com.coveninja.cove.shared.model.seasonOffsetKey
+import com.coveninja.cove.shared.model.SegmentOffsets
 import com.coveninja.cove.ui.state.segmentAt
 import com.coveninja.cove.ui.state.showUpNext
 import com.coveninja.cove.ui.state.skipLabel
@@ -125,6 +131,7 @@ import com.coveninja.cove.ui.state.watchReminderMessage
 import com.coveninja.cove.ui.state.VideoScaling
 import com.coveninja.cove.ui.platform.PlaybackBackHandler
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
@@ -192,14 +199,46 @@ fun PlayerLayer(
     // subtitle menu grew controls that write settings — SettingsEditor applies its transform to
     // the value it was built with, so every press of a stepper would recompute from the same
     // stale copy and the second press would appear to do nothing at all.
-    val settingsState by LocalAppGraph.current.settings.settings.collectAsState()
+    val graph = LocalAppGraph.current
+    val settingsState by graph.settings.settings.collectAsState()
+    val profilesState by graph.profiles.profiles.collectAsState()
+    val activeProfileId = (profilesState as? com.coveninja.cove.shared.data.ProfilesState.Ready)?.activeProfileId
+    val offsetScope = rememberCoroutineScope()
     val settings = (settingsState as? SettingsState.Ready)?.settings
     // Rebuilt whenever settings change, which is the point: the editor applies its transform to
     // the settings it was constructed with, so a stale one would make every press of a stepper
     // recompute from the same starting value.
     val settingsEditor = settings?.let { rememberSettingsEditor(it) }
-    val segments = remember(session.timestamps, status.chapters, status.durationSeconds) {
-        playbackSegments(session.timestamps, status.chapters, status.durationSeconds)
+    val offset = if (request.season != null) settings?.offsetsFor(request.media.tmdbId, request.season) ?: SegmentOffsets() else SegmentOffsets()
+    var segmentOffsetDialogOpen by remember(request.media.tmdbId, request.season) { mutableStateOf(false) }
+    var offsetProfileId by remember(request.media.tmdbId, request.season) { mutableStateOf<String?>(null) }
+    var offsetError by remember(request.media.tmdbId, request.season) { mutableStateOf<String?>(null) }
+    if (segmentOffsetDialogOpen && request.season != null && settings != null && settingsEditor != null) {
+        val seriesKey = seriesOffsetKey(request.media.tmdbId)
+        val seasonKey = seasonOffsetKey(request.media.tmdbId, request.season!!)
+        SegmentOffsetDialog(
+            season = request.season!!,
+            seriesValue = settings.segmentOffsets[seriesKey] ?: SegmentOffsets(),
+            seasonValue = settings.segmentOffsets[seasonKey],
+            error = offsetError,
+            onSave = { isSeason, value ->
+                val target = if (isSeason) seasonKey else seriesKey
+                offsetScope.launch {
+                    val saved = runCatching { offsetProfileId?.let { graph.settings.setSegmentOffsets(it, target, value) } == true }.getOrDefault(false)
+                    if (saved) segmentOffsetDialogOpen = false else offsetError = "Could not save. Check the active profile and try again."
+                }
+            },
+            onResetSeason = {
+                offsetScope.launch {
+                    val saved = runCatching { offsetProfileId?.let { graph.settings.setSegmentOffsets(it, seasonKey, null) } == true }.getOrDefault(false)
+                    if (saved) segmentOffsetDialogOpen = false else offsetError = "Could not save. Check the active profile and try again."
+                }
+            },
+            onDismiss = { segmentOffsetDialogOpen = false },
+        )
+    }
+    val segments = remember(session.timestamps, status.chapters, status.durationSeconds, offset) {
+        playbackSegments(shiftedExternalSegments(session.timestamps, offset, status.durationSeconds), status.chapters, status.durationSeconds)
     }
     val currentSegment = segmentAt(status.positionSeconds, segments)
     val seekStep = settings?.seekStepSeconds?.takeIf { it > 0.0 } ?: SEEK_STEP_SECONDS
@@ -319,6 +358,22 @@ fun PlayerLayer(
     val skipTimer = remember(request, settings?.autoSkipDelaySeconds) { com.coveninja.cove.ui.state.SegmentSkipTimer(settings?.autoSkipDelaySeconds ?: 3) }
     val latestStatus by androidx.compose.runtime.rememberUpdatedState(status)
     val latestRecovery by androidx.compose.runtime.rememberUpdatedState(session.reconnecting || session.recoveryFailed)
+    val latestSleepTimer by androidx.compose.runtime.rememberUpdatedState(sleepTimer)
+    val performSegmentSkip: (com.coveninja.cove.shared.model.LabelledSegment) -> Unit = { segment ->
+        val now = latestStatus
+        if (segment.identity() !in skipped) skipped.add(segment.identity())
+        if (segment.kind == com.coveninja.cove.shared.model.SegmentKind.Credits &&
+            request.season != null && request.episode != null && now.durationSeconds > 0.0 &&
+            segment.endSeconds >= now.durationSeconds - 2.0
+        ) {
+            session.completeEpisodeAndAdvance(
+                advance = latestSleepTimer.choice != com.coveninja.cove.ui.state.SleepTimerChoice.AfterThisEpisode,
+                onFailure = { skipped.remove(segment.identity()); notify("Could not save episode progress. Try again.") },
+            )
+        } else {
+            skipTarget(segment, now.positionSeconds, now.durationSeconds, allowCreditsEnd = true)?.let { host?.seek(it) }
+        }
+    }
     val announcedCredits = remember(request) { mutableSetOf<String>() }
     LaunchedEffect(currentSegment?.identity(), session.timestamps.postCredits) {
         val segment = currentSegment ?: return@LaunchedEffect
@@ -346,9 +401,7 @@ fun PlayerLayer(
             if (due) break
         }
         if (segment.identity() in cancelledSkips || segment.identity() in skipped) return@LaunchedEffect
-        skipped.add(segment.identity())
-        skipTarget(segment, latestStatus.positionSeconds, latestStatus.durationSeconds, allowCreditsEnd = true)
-            ?.let { host?.seek(it) }
+        performSegmentSkip(segment)
     }
     // The countdown only runs while something is actually playing: a timer that expired
     // during a twenty-minute buffering stall would stop a film the viewer never saw.
@@ -984,6 +1037,9 @@ fun PlayerLayer(
                     exit = fadeOut(tween(200)) + slideOutVertically { -it / 3 },
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (request.season != null && request.extra == null && graph.settings.supportsSegmentOffsets && activeProfileId != null) {
+                            ControlButton(icon = "lucide:clock", label = "Segment timing", onClick = { offsetProfileId = activeProfileId; offsetError = null; segmentOffsetDialogOpen = true })
+                        }
                         if (request.extra != null) {
                             ControlButton(
                                 icon = "lucide:picture-in-picture-2",
@@ -1076,13 +1132,7 @@ fun PlayerLayer(
                             label = segment.kind.skipLabel(),
                             remainingFraction = segmentRemaining(segment, status.positionSeconds),
                             onClick = {
-                                skipped.add(segment.identity())
-                                skipTarget(
-                                    segment,
-                                    status.positionSeconds,
-                                    status.durationSeconds,
-                                    allowCreditsEnd = true,
-                                )?.let { host?.seek(it) }
+                                performSegmentSkip(segment)
                             },
                         )
                         }

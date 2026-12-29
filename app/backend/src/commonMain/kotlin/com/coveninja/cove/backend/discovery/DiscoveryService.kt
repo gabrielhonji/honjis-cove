@@ -191,14 +191,15 @@ class DiscoveryService(
         val algorithmKey=settings.current().let {it.discoveryAlgorithm+it.customAlgorithmUrl}
         rankedMutex.withLock {ranked[type to kidProfile]?.takeIf {it.profileId==profileId && it.taste==taste && it.algorithm==algorithmKey && clock.now().toEpochMilliseconds()-it.createdAt<CACHE_TTL_MILLIS}?.let {return it.media.take(limit)}}
         val topGenres = selectSourceInterests(taste.genreScores.getValue(type),taste.genreEvidence[type].orEmpty(),4)
-        val generated = if (topGenres.isEmpty() && taste.favorites.none {it.mediaType==type.wireName}) {
+        val generated = if (topGenres.isEmpty() && taste.favorites.none {it.mediaType==type.wireName} && taste.likedFavorites.none {it.mediaType==type.wireName}) {
             catalog.discover(type, 60)
         } else {
             coroutineScope {
                 val requests = topGenres.map { genre -> async { catalog.discoverFiltered(type,genreId=genre) } } +
                     taste.keywordScores.entries.filter {it.value>0}.sortedByDescending {it.value}.take(2).map {entry -> async { runCatching {catalog.discoverFiltered(type,keywordId=entry.key)}.getOrDefault(emptyList()) } } +
                     taste.personScores.entries.filter {it.value>0}.sortedByDescending {it.value}.take(1).map {entry -> async { runCatching {catalog.discoverFiltered(type,personId=entry.key)}.getOrDefault(emptyList()) } } +
-                    taste.favorites.filter {it.mediaType==type.wireName}.take(2).map {seed -> async {runCatching {catalog.similar(seed.tmdbId,type)}.getOrDefault(emptyList())} }
+                    (taste.likedFavorites.filter {it.mediaType==type.wireName}.take(2) + taste.favorites.filter {it.mediaType==type.wireName}.take(2))
+                        .distinctBy { it.tmdbId }.take(3).map {seed -> async {runCatching {catalog.similar(seed.tmdbId,type)}.getOrDefault(emptyList())} }
                 interleaveCandidates(requests.awaitAll())
             }
         }
@@ -276,13 +277,18 @@ class DiscoveryService(
         val entries = database.coveQueries.selectLibraryEntries(profileId).executeAsList()
         val dismissals = database.coveQueries.selectDismissals(profileId).executeAsList()
         val removals = database.coveQueries.selectRemovals(profileId).executeAsList()
-        val thresholds = settings.current().recommendationRatingThresholds.let { values ->
+        val preferences = settings.current()
+        val likes = preferences.recommendationLikes.takeLast(100)
+        val likeRanks = likes.withIndex().associate { it.value to (it.index + 1) }
+        val dismissedKeys = dismissals.mapTo(mutableSetOf()) { "${it.media_type}:${it.tmdb_id}" }
+        val thresholds = preferences.recommendationRatingThresholds.let { values ->
             if (values.size == 4 && values.all { it in 0.5..5.0 } && values.zipWithNext().all { (a, b) -> a < b }) values
             else listOf(2.5, 3.0, 4.0, 4.5)
         }
         val fingerprint = buildString {
             append(profileId).append('|')
             append(thresholds)
+            append(likes)
             entries.forEach { append(it.id).append(it.updated_at).append(it.status).append(it.rating) }
             dismissals.forEach { append(it.tmdb_id).append(it.media_type).append(it.dismissed_at) }
             removals.forEach { append(it.tmdb_id).append(it.media_type).append(it.removed_at) }
@@ -299,7 +305,11 @@ class DiscoveryService(
                     async {
                         semaphore.withPermit {
                             val type = if (entry.media_type == "movie") MediaType.Movie else MediaType.Tv
-                            val weight = signalWeight(entry.status, entry.rating, entry.updated_at, thresholds)
+                            val key = "${entry.media_type}:${entry.tmdb_id}"
+                            // A like chooses candidate sources; an explicit rating still keeps
+                            // its own neutral or negative weight in the taste profile.
+                            val likeRank = likeRanks[key] ?: 0
+                            val weight = signalWeight(entry.status, entry.rating, entry.updated_at, thresholds).let { if (likeRank > 0 && entry.rating == null) max(it, 0.7) else it }
                             val details = if (weight == 0.0) null else safeDetails(entry.tmdb_id.toInt(),type)
                             TasteSignal(
                                 entry.tmdb_id.toInt(),
@@ -308,7 +318,8 @@ class DiscoveryService(
                                 entry.poster_path,
                                 weight,
                                 details,
-                                (entry.rating ?: -1.0) >= thresholds[2],
+                                (entry.rating ?: -1.0) >= thresholds[2] || (likeRank > 0 && entry.rating == null),
+                                likeRank,
                             )
                         }
                     }
@@ -316,6 +327,19 @@ class DiscoveryService(
                 // A dismissal is an explicit, modest negative signal, not a star rating.
                 // Limit metadata work and avoid double-counting a still-present library entry.
                 val entryKeys = entries.mapTo(mutableSetOf()) { it.media_type to it.tmdb_id }
+                val likedOnly = likes.takeLast(12).mapNotNull { key ->
+                    val parts = key.split(':')
+                    val id = parts.getOrNull(1)?.toLongOrNull()
+                    if (parts.size != 2 || parts[0] !in setOf("movie", "tv") || id == null || id <= 0 || id > Int.MAX_VALUE || (parts[0] to id) in entryKeys) null
+                    else async {
+                        semaphore.withPermit {
+                            val type = if (parts[0] == "movie") MediaType.Movie else MediaType.Tv
+                            val details = safeDetails(id.toInt(), type)
+                            val dismissed = key in dismissedKeys
+                            TasteSignal(id.toInt(), type, details?.title?.ifBlank { details.name }.orEmpty(), details?.posterPath.orEmpty(), if (dismissed) 0.0 else 0.7, details, !dismissed, likeRanks[key] ?: 0)
+                        }
+                    }
+                }
                 val rejected = dismissals.asSequence()
                     .filterNot { (it.media_type to it.tmdb_id) in entryKeys }
                     .take(12).map { dismissed -> async {
@@ -326,7 +350,7 @@ class DiscoveryService(
                             TasteSignal(dismissed.tmdb_id.toInt(), type, details?.title.orEmpty(), details?.posterPath.orEmpty(), weight, details)
                         }
                     } }.toList()
-                rated.awaitAll() + rejected.awaitAll()
+                rated.awaitAll() + rejected.awaitAll() + likedOnly.awaitAll()
             }
             val profile = buildProfile(signals, entries.mapTo(mutableSetOf()) { "${it.media_type}:${it.tmdb_id}" }.apply {
                 dismissals.forEach { add("${it.media_type}:${it.tmdb_id}") }
@@ -418,6 +442,9 @@ class DiscoveryService(
         val favorites = signals.filter { it.eligibleSeed }.sortedByDescending { it.weight }.map {
             FavoriteSignal(it.tmdbId,it.type.wireName,it.weight,it.title)
         }
+        val likedFavorites = signals.filter { it.likeRank > 0 }.sortedByDescending { it.likeRank }.map {
+            FavoriteSignal(it.tmdbId,it.type.wireName,it.weight,it.title)
+        }
         val total = movieEngaged + tvEngaged
         return TasteProfile(
             genreScores = genreScores.mapValues { (type,scores) -> scores.mapValues { (id,total) -> total/((genreCounts[type to id] ?: 0)+3.0) } },
@@ -434,6 +461,7 @@ class DiscoveryService(
             studioIds = studioIds,
             contributors = contributors,
             favorites = favorites,
+            likedFavorites = likedFavorites,
             excluded = excluded,
             movieShare = if (total == 0) 0.5 else movieEngaged.toDouble() / total,
             decades = decadeCounts.entries.sortedWith(
@@ -491,6 +519,7 @@ class DiscoveryService(
         val weight: Double,
         val details: MediaDetails?,
         val eligibleSeed: Boolean = false,
+        val likeRank: Int = 0,
     )
 
     private data class CachedProfile(val fingerprint: Int, val createdAt: Long, val profile: TasteProfile)
@@ -509,6 +538,7 @@ class DiscoveryService(
         val studioIds: Map<String, Int> = emptyMap(),
         val contributors: List<ContributingTitle> = emptyList(),
         val favorites: List<FavoriteSignal> = emptyList(),
+        val likedFavorites: List<FavoriteSignal> = emptyList(),
         val excluded: Set<String> = emptySet(),
         val movieShare: Double = 0.5,
         val decades: List<DecadeCount> = emptyList(),

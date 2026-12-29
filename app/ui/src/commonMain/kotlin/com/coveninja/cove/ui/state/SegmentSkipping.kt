@@ -4,7 +4,27 @@ import com.coveninja.cove.shared.model.AppSettings
 import com.coveninja.cove.shared.model.LabelledSegment
 import com.coveninja.cove.shared.model.MediaTimestamps
 import com.coveninja.cove.shared.model.SegmentKind
+import com.coveninja.cove.shared.model.SegmentOffsets
+import com.coveninja.cove.shared.model.TimestampSegment
 import com.coveninja.cove.shared.model.labelled
+
+/** Adjust provider timings only; embedded chapters and post-credit scenes remain untouched. */
+internal fun shiftedExternalSegments(source: MediaTimestamps, offsets: SegmentOffsets, durationSeconds: Double): MediaTimestamps {
+    val endMs = durationSeconds.takeIf { it.isFinite() && it > 0 }?.let { (it * 1000).toLong() }
+    fun shift(items: List<TimestampSegment>, seconds: Long, preserveEnd: Boolean = false): List<TimestampSegment> {
+        val delta = seconds.coerceIn(-86_400, 86_400) * 1000
+        fun shifted(value: Long): Long = (value + delta).coerceAtLeast(0).let { v -> endMs?.let { v.coerceAtMost(it) } ?: v }
+        return items.map { item ->
+            val end = item.endMs?.let { if (preserveEnd && endMs != null && it >= endMs - 2_000) endMs else shifted(it) }
+            TimestampSegment(item.startMs?.let(::shifted), end)
+        }
+    }
+    return source.copy(
+        intro = shift(source.intro, offsets.introSeconds),
+        recap = shift(source.recap, offsets.recapSeconds),
+        credits = shift(source.credits, offsets.creditsSeconds, preserveEnd = true),
+    )
+}
 
 /**
  * Semantic playback ranges from both metadata sources.

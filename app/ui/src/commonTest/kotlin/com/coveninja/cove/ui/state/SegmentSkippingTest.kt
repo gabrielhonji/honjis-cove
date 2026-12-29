@@ -11,6 +11,29 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SegmentSkippingTest {
+    @Test fun `external credit offset moves start and preserves EOF and post credits`() {
+        val source = MediaTimestamps(credits = listOf(TimestampSegment(startMs = 2_899_000)))
+        val adjusted = shiftedExternalSegments(source, com.coveninja.cove.shared.model.SegmentOffsets(creditsSeconds = -169), 3100.0)
+        val segment = playbackSegments(adjusted, emptyList(), 3100.0).single()
+        assertEquals(2730.0, segment.startSeconds)
+        assertEquals(3100.0, segment.endSeconds)
+        assertEquals(2_899_000L, source.credits.single().startMs)
+    }
+
+    @Test fun `credit offset does not skip known post credit scenes`() {
+        val source = MediaTimestamps(credits = listOf(TimestampSegment(startMs = 100_000)), postCredits = listOf(TimestampSegment(startMs = 150_000, endMs = 160_000)))
+        val adjusted = shiftedExternalSegments(source, com.coveninja.cove.shared.model.SegmentOffsets(creditsSeconds = -10), 200.0)
+        val segment = playbackSegments(adjusted, emptyList(), 200.0).single()
+        assertEquals(90.0, segment.startSeconds)
+        assertEquals(150.0, segment.endSeconds)
+    }
+
+    @Test fun `embedded chapters are not shifted`() {
+        val source = MediaTimestamps(intro = listOf(TimestampSegment(60_000, 90_000)))
+        val adjusted = shiftedExternalSegments(source, com.coveninja.cove.shared.model.SegmentOffsets(introSeconds = 10), 600.0)
+        val embedded = listOf(MediaChapter(index = 0, title = "Intro", startSeconds = 25.0), MediaChapter(index = 1, title = "Main", startSeconds = 55.0))
+        assertEquals(25.0, playbackSegments(adjusted, embedded, 600.0).single().startSeconds)
+    }
 
     @Test
     fun `open ended provider credits appear and can skip to the end`() {

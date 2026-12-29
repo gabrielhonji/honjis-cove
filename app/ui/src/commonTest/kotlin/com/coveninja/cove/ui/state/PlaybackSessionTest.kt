@@ -61,6 +61,7 @@ private class FakeLibrary : LibraryRepository {
     var episodeStates: Map<Pair<Int, Int>, Boolean> = emptyMap()
     var storedProgress: WatchProgress? = null
     val recorded = mutableListOf<WatchProgressRequest>()
+    var failRecording = false
 
     override suspend fun add(
         tmdbId: Int,
@@ -99,6 +100,7 @@ private class FakeLibrary : LibraryRepository {
     ): WatchProgress? = storedProgress
 
     override suspend fun recordProgress(request: WatchProgressRequest): WatchProgress {
+        if (failRecording) error("synthetic write failure")
         recorded += request
         return WatchProgress(
             id = "p",
@@ -421,6 +423,43 @@ private fun playbackTest(
 }
 
 class PlaybackSessionTest {
+    @Test fun `failed completion does not advance to the next episode`() = playbackTest { h ->
+        val show = series(listOf(MediaSeason(1, "Season 1", episodeCount = 2)))
+        h.session.open(show, season = 1, episode = 1)
+        runCurrent()
+        h.host.reportPlayback(100.0, 120.0)
+        h.library.failRecording = true
+        var failed = false
+        h.session.completeEpisodeAndAdvance(onFailure = { failed = true })
+        runCurrent()
+        assertTrue(failed)
+        assertEquals(1, h.playback.requestedEpisode)
+    }
+
+    @Test fun `completion can stop after the episode when sleep timer requires it`() = playbackTest { h ->
+        val show = series(listOf(MediaSeason(1, "Season 1", episodeCount = 2)))
+        h.session.open(show, season = 1, episode = 1)
+        runCurrent()
+        h.host.reportPlayback(100.0, 120.0)
+        h.session.completeEpisodeAndAdvance(advance = false)
+        runCurrent()
+        assertTrue(h.library.recorded.any { it.episode == 1 && it.completed })
+        assertNull(h.session.request)
+        assertEquals(1, h.playback.requestedEpisode)
+    }
+    @Test fun `end credits completion saves episode and opens the next without seeking to EOF`() = playbackTest { h ->
+        val show = series(listOf(MediaSeason(1, "Season 1", episodeCount = 2)))
+        h.session.open(show, season = 1, episode = 1)
+        runCurrent()
+        h.host.reportPlayback(100.0, 120.0)
+        h.session.completeEpisodeAndAdvance()
+        runCurrent()
+        val saved = h.library.recorded.single { it.season == 1 && it.episode == 1 }
+        assertTrue(saved.completed)
+        assertEquals(120.0, saved.positionSeconds)
+        assertEquals(2, h.playback.requestedEpisode)
+    }
+
 
     @Test
     fun `a series never watched starts at season one episode one`() = playbackTest { h ->

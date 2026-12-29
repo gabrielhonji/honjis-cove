@@ -278,6 +278,8 @@ class PlaybackSession(
     private var generation = 0
     private var sourceSwitchPosition: Double? = null
     private var progressJob: Job? = null
+    private var progressWriteEpoch = 0
+    private var completingEpisode = false
     private var playbackMonitorJob: Job? = null
     private var reloadJob: Job? = null
     private var automaticRetriesUsed = 0
@@ -330,6 +332,7 @@ class PlaybackSession(
         forcePicker: Boolean = false,
         fromStart: Boolean = false,
     ) {
+        completingEpisode = false
         currentSourceForPicker = null
         val domainType = media.type.toDomainType()
         if (domainType == null) {
@@ -1284,6 +1287,7 @@ class PlaybackSession(
     }
 
     private fun saveProgress() {
+        if (completingEpisode) return
         val current = request ?: return
         // Two minutes into a trailer is not two minutes into the film, and writing
         // it would drop a resume point onto a title nobody has started.
@@ -1321,7 +1325,53 @@ class PlaybackSession(
 
         // Fire-and-forget on the composition scope: a failed save must never
         // interrupt playback, and at close there is nothing left to await on.
-        scope.launch { runCatching { graph.library.recordProgress(payload) } }
+        val writeEpoch = progressWriteEpoch
+        scope.launch { if (writeEpoch == progressWriteEpoch) runCatching { graph.library.recordProgress(payload) } }
+    }
+
+    /** Complete an explicit end-credits skip without reading the last video frames. */
+    fun completeEpisodeAndAdvance(advance: Boolean = true, onFailure: () -> Unit = {}) {
+        if (completingEpisode) return
+        val current = request ?: return
+        val season = current.season ?: return
+        val episode = current.episode ?: return
+        val duration = host?.status?.value?.durationSeconds?.takeIf { it.isFinite() && it > 0.0 } ?: return
+        val type = current.media.type.toDomainType() ?: return
+        if (current.extra != null) return
+        val next = if (advance) nextEpisodeAfter(current.media.seasons, season, episode) else null
+        val token = generation
+        completingEpisode = true
+        progressWriteEpoch++
+        stopProgressTicker()
+        val media = current.media
+        val payload = WatchProgressRequest(
+            tmdbId = media.tmdbId, mediaType = type,
+            title = media.title ?: media.name ?: "Untitled", posterPath = media.posterUrl.orEmpty(),
+            voteAverage = media.rating ?: 0.0, season = season, episode = episode,
+            positionSeconds = duration, durationSeconds = duration, completed = true,
+        )
+        scope.launch {
+            val saved = runCatching { graph.library.recordProgress(payload) }.isSuccess
+            if (token != generation) return@launch
+            if (!saved) {
+                completingEpisode = false
+                startProgressTicker(token)
+                onFailure()
+                return@launch
+            }
+            if (next != null) {
+                open(media, season = next.first, episode = next.second)
+            } else {
+                generation++
+                stopPlaybackMonitor()
+                rememberVolume()
+                host?.stop()
+                request = null
+                sourceSwitchPosition = null
+                phase = null
+                completingEpisode = false
+            }
+        }
     }
 
     /**

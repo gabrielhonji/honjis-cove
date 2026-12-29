@@ -35,6 +35,43 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 
 class DiscoveryServiceTest {
+    @Test fun `more like a dismissed title preserves the dismissal and uses similar candidates`() = runTest {
+        fixture { library, service, profiles, requests, settings ->
+            val active = (profiles.profiles.value as com.coveninja.cove.shared.data.ProfilesState.Ready).activeProfileId
+            library.setDismissed(10, MediaType.Movie, true)
+            assertTrue(settings.setRecommendationLike(active, "movie:10", true))
+            assertTrue(service.insights().negativeContributors.any { it.tmdbId == 10 && it.weight < 0 })
+            assertTrue(service.recommend("movie", 10).none { it.id == 10 })
+            assertTrue(requests.any { it.endsWith("/movie/10/recommendations") })
+        }
+    }
+
+    @Test fun `more like this uses similar titles without changing ratings or other profiles`() = runTest {
+        fixture { library, service, profiles, requests, settings ->
+            val active = (profiles.profiles.value as com.coveninja.cove.shared.data.ProfilesState.Ready).activeProfileId
+            assertTrue(settings.setRecommendationLike(active, "movie:10", true))
+            service.recommend("movie", 10)
+            assertTrue(requests.any { it.endsWith("/movie/10/recommendations") })
+            assertTrue((library.entries.value as com.coveninja.cove.shared.data.LibraryState.Ready).entries.isEmpty())
+            val other = profiles.create("Other")
+            profiles.activate(other.id)
+            assertTrue(service.favorites(10).isEmpty())
+        }
+    }
+
+    @Test fun `negative ratings remain negative while feedback supplies similar candidates`() = runTest {
+        fixture { library, service, profiles, requests, settings ->
+            val active = (profiles.profiles.value as com.coveninja.cove.shared.data.ProfilesState.Ready).activeProfileId
+            library.add(10, MediaType.Movie, "Rated")
+            library.setRating(10, MediaType.Movie, 2.0)
+            assertTrue(settings.setRecommendationLike(active, "movie:10", true))
+            assertTrue(service.favorites(10).isEmpty())
+            assertTrue(service.insights().negativeContributors.any { it.tmdbId == 10 && it.weight < 0 })
+            service.recommend("movie", 10)
+            assertTrue(requests.any { it.endsWith("/movie/10/recommendations") })
+        }
+    }
+
     @Test fun `changing rating thresholds refreshes taste without changing the stored rating`() = runTest {
         fixture { library, service, _, _, settings ->
             library.add(10, MediaType.Movie, "Rated")
