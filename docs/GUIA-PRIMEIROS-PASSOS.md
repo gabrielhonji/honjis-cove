@@ -6,7 +6,7 @@ HONJI Cove is a modified version of Cove for organizing and watching movies and 
 
 ### 1. Download and open
 
-1. Get the Windows ZIP from someone you trust and save it to Downloads. No official public link is currently provided for this package.
+1. Download the Windows ZIP from the [v1.0 release](https://github.com/gabrielhonji/honjis-cove/releases/tag/v1.0) and save it to Downloads.
 2. Right-click the ZIP, select **Extract all**, choose a folder such as Documents, and extract it. Open the extracted `HONJI-Cove-Windows` folder.
 3. Double-click **Cove.exe**. Do not run it from inside the ZIP.
 4. Windows may warn that the app is unrecognized because it is unsigned. Verify the sender and file. If you trust them and the warning offers the option, choose **More info** and then **Run anyway**. Do not turn off Windows protection. If the computer blocks the app without offering that option, ask the person responsible for the computer for help.
@@ -69,7 +69,7 @@ O HONJI Cove é uma versão modificada do Cove para organizar e assistir a filme
 
 ### 1. Baixar e abrir
 
-1. Receba de uma pessoa de confiança o arquivo `HONJI-Cove-Windows-1.0-candidato.zip` e salve-o em Downloads. Não existe um link público oficial para este pacote.
+1. Baixe o arquivo `HONJI-Cove-Windows-1.0-candidato.zip` na [release v1.0](https://github.com/gabrielhonji/honjis-cove/releases/tag/v1.0) e salve-o em Downloads.
 2. Clique com o botão direito no ZIP, escolha **Extrair tudo**, escolha uma pasta como Documentos e clique em **Extrair**. Abra a pasta extraída `HONJI-Cove-Windows`.
 3. Dê dois cliques em **Cove.exe**. Não rode o aplicativo de dentro do ZIP.
 4. O Windows pode avisar que o aplicativo não é reconhecido porque esta versão não tem assinatura digital. Confira com quem enviou se o arquivo é o esperado. Se confiar nele e o aviso oferecer essa opção, clique em **Mais informações** e depois em **Executar assim mesmo**. Não desligue a proteção do Windows. Se o computador bloquear a abertura sem oferecer essa opção, peça ajuda ao responsável pela máquina.

@@ -12,7 +12,7 @@ During a series, **Segment timing** adjusts external intro, recap and credits ti
 
 ### Windows: download and first opening
 
-1. Obtain the Windows ZIP from the project owner or a release if one is made available. This local repository does not currently offer a public download.
+1. Download the Windows ZIP from the [v1.0 release](https://github.com/gabrielhonji/honjis-cove/releases/tag/v1.0).
 2. Extract the ZIP, open `HONJI-Cove-Windows`, and run `Cove.exe`. The executable is unsigned, so Windows may display a warning. Verify the sender and file before deciding whether to run it.
 3. The initial window starts in English and offers **Português (Brasil)**. Obtain your own TMDB API v3 key through your TMDB account, enter it in the app, and follow the setup assistant. The key stays on your computer.
 4. Choose a profile. In the assistant's **Sources** screen, optionally paste the address of a playback source you chose. This project does not supply torrent or streaming source addresses.
@@ -29,7 +29,7 @@ Export your Letterboxd data and open **Profile → Settings → Content → Lett
 
 The prepared portable package uses its own `dados-portateis` folder. Keep `honji-portable.mode` in the extracted folder, back up your data privately, and never share the data folder or your key. Sync is not configured in this build. The previous candidate was tested on Windows 11; Windows 10 has not been validated. Automatic subtitle selection still needs manual validation.
 
-For development, use JDK 21 and the Gradle wrapper in `app`; see [README-UPSTREAM.md](README-UPSTREAM.md) for the original build documentation. Legacy packaging scripts assume a prepared local development environment and are not a general installer. The original GitHub workflows are retained as disabled examples in `docs/upstream-workflows`; review and adapt them before enabling CI or releases. This snapshot has no remote or public release configured.
+For development, use JDK 21 and the Gradle wrapper in `app`; see [README-UPSTREAM.md](README-UPSTREAM.md) for the original build documentation. Legacy packaging scripts assume a prepared local development environment and are not a general installer. The original GitHub workflows are retained as disabled examples in `docs/upstream-workflows`; review and adapt them before enabling CI.
 
 ### License and attribution
 
@@ -49,7 +49,7 @@ Durante uma série, **Segment timing** ajusta as marcações externas de abertur
 
 ### Windows: baixar e abrir pela primeira vez
 
-1. Obtenha o ZIP Windows com quem mantém o projeto ou em uma release, caso ela seja disponibilizada. Este repositório local ainda não oferece download público.
+1. Baixe o ZIP Windows na [release v1.0](https://github.com/gabrielhonji/honjis-cove/releases/tag/v1.0).
 2. Extraia o ZIP, abra `HONJI-Cove-Windows` e execute `Cove.exe`. O executável não é assinado e o Windows pode exibir um aviso. Confira o remetente e o arquivo antes de decidir se vai executá-lo.
 3. A janela inicial começa em inglês e oferece **Português (Brasil)**. Obtenha sua própria chave TMDB API v3 na sua conta TMDB, informe-a no aplicativo e siga o assistente. A chave fica no seu computador.
 4. Escolha um perfil. Na tela **Sources / Fontes** do assistente, você pode colar o endereço de uma fonte de reprodução escolhida por você. Este projeto não fornece endereços de fontes de torrent ou streaming.
@@ -66,7 +66,7 @@ Exporte seus dados do Letterboxd e abra **Profile → Settings → Content → L
 
 O pacote portátil preparado usa sua própria pasta `dados-portateis`. Mantenha `honji-portable.mode` na pasta extraída, faça backups privados e não compartilhe a pasta de dados nem sua chave. A sincronização não está configurada nesta versão. O candidato anterior foi testado no Windows 11; Windows 10 não foi homologado. A seleção automática de legendas ainda precisa de validação manual.
 
-Para desenvolvimento, use JDK 21 e o Gradle wrapper em `app`; consulte [README-UPSTREAM.md](README-UPSTREAM.md) para a documentação de build original. Os scripts antigos de empacotamento pressupõem um ambiente local preparado e não são um instalador geral. Os workflows originais do GitHub foram mantidos como exemplos desativados em `docs/upstream-workflows`; revise-os e adapte-os antes de habilitar CI ou releases. Este snapshot não configura remoto nem release pública.
+Para desenvolvimento, use JDK 21 e o Gradle wrapper em `app`; consulte [README-UPSTREAM.md](README-UPSTREAM.md) para a documentação de build original. Os scripts antigos de empacotamento pressupõem um ambiente local preparado e não são um instalador geral. Os workflows originais do GitHub foram mantidos como exemplos desativados em `docs/upstream-workflows`; revise-os e adapte-os antes de habilitar CI.
 
 ### Licença e atribuição
 
